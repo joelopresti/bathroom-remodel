@@ -112,7 +112,8 @@ export function estimate(o, region = 'US national average') {
   } else {
     add('Toilet', 'Storage cabinet above toilet', r(300, 900));
   }
-  add('Toilet', 'Half wall: oak cap refresh', r(250, 600));
+  if (toilet === 'towelwall') add('Toilet', 'Remove half wall, patch wall + finish floor where it stood', r(400, 1100));
+  else add('Toilet', 'Half wall: oak cap refresh', r(250, 600));
 
   // ---- Vanity
   const vdef = VANITIES[o.vanity];
@@ -122,7 +123,7 @@ export function estimate(o, region = 'US national average') {
   add('Vanity', 'Quartz/marble top with two undermount sinks', r(1200, 3000));
   add('Vanity', 'Two deck-mount widespread faucets', r(500, 1600));
   add('Vanity', 'Install + plumbing hookup', r(400, 900));
-  add('Vanity', 'Two round mirrors', r(300, 900));
+  add('Vanity', `Two ${(o.mirror || 'Round').toLowerCase()} mirrors, framed`, r(300, 900));
   add('Vanity', 'Two new sconces on the existing boxes (no rewiring)', r(300, 900));
 
   // ---- Floor, walls, electrical, accessories

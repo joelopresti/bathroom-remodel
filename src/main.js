@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { DIM } from './helpers.js';
 import { makeEnvironment, buildScene, disposeScene } from './scenes.js';
 import { estimate, REGIONS } from './cost.js';
-import { WALLS, FLOORS, TILES, VANITIES, VANITY_STYLES, TUBS, SHOWERS, TOILETS, HARDWARE, REMODEL_DEFAULTS } from './remodel.js';
+import { WALLS, FLOORS, TILES, VANITIES, VANITY_STYLES, TUBS, SHOWERS, TOILETS, HARDWARE, MIRRORS, REMODEL_DEFAULTS } from './remodel.js';
 
 const { W, D } = DIM;
 const params = new URLSearchParams(location.search);
@@ -70,6 +70,7 @@ fillSelect('o-floor', FLOORS, 'floor');
 fillSelect('o-tile', TILES, 'tile');
 fillSelect('o-vanity', VANITIES, 'vanity');
 fillSelect('o-vstyle', VANITY_STYLES, 'vstyle');
+fillSelect('o-mirror', MIRRORS, 'mirror');
 fillSelect('o-tub', TUBS, 'tub');
 fillSelect('o-shower', SHOWERS, 'shower');
 fillSelect('o-toilet', TOILETS, 'toilet');

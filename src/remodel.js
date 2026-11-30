@@ -64,6 +64,33 @@ export const VANITY_STYLES = {
   'Doors + center drawer bank': { tower: false },
   'Drawers + center linen tower': { tower: true },
 };
+// Mirror outlines in the wall plane, sized to sit between the backsplash and the sconces.
+// w/h in feet; rt/rb = top/bottom corner radius; ellipse for round/oval.
+export const MIRRORS = {
+  'Round': { w: 2.0, h: 2.0, ellipse: true },
+  'Arched': { w: 1.8, h: 2.6, rt: 0.9, rb: 0.04 },
+  'Oval': { w: 1.7, h: 2.5, ellipse: true },
+  'Pill': { w: 1.5, h: 2.6, rt: 0.75, rb: 0.75 },
+  'Rounded rectangle': { w: 1.9, h: 2.5, rt: 0.25, rb: 0.25 },
+  'Rectangle': { w: 1.9, h: 2.5, rt: 0.02, rb: 0.02 },
+};
+function mirrorPts(m, grow = 0) {
+  const w = m.w + 2 * grow, h = m.h + 2 * grow;
+  if (m.ellipse) {
+    const pts = [];
+    for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2; pts.push(new THREE.Vector2(Math.cos(a) * w / 2, Math.sin(a) * h / 2)); }
+    return pts;
+  }
+  const rt = Math.min(m.rt + grow, w / 2), rb = Math.min(m.rb + grow, w / 2);
+  const pts = [], arc = (cx, cy, r, a0) => { for (let i = 0; i <= 16; i++) { const a = a0 + (i / 16) * Math.PI / 2; pts.push(new THREE.Vector2(cx + Math.cos(a) * r, cy + Math.sin(a) * r)); } };
+  arc(w / 2 - rt, h / 2 - rt, rt, 0);             // top right
+  arc(-w / 2 + rt, h / 2 - rt, rt, Math.PI / 2);  // top left
+  arc(-w / 2 + rb, -h / 2 + rb, rb, Math.PI);     // bottom left
+  arc(w / 2 - rb, -h / 2 + rb, rb, -Math.PI / 2); // bottom right
+  return pts;
+}
+const ringShape = (m, gIn, gOut) => { const sh = new THREE.Shape(mirrorPts(m, gOut)); sh.holes.push(new THREE.Path(mirrorPts(m, gIn))); return sh; };
+
 export const TUBS = {
   'Freestanding oval': 'oval',
   'Clawfoot roll-top': 'clawfoot',
@@ -80,11 +107,12 @@ export const SHOWERS = {
 // Today the toilet sits in a ~32" space between the shower glass and the switch-wall corner
 // (code minimum 30"). The only other spot that fits without moving walls is the towel wall
 // (west wall between the tub and the shower opening, ~33" wide): drain moves ~4-5 ft, and the
-// toilet ends up in view of the vanity/doorway; the nook it leaves gets a low linen chest.
+// toilet ends up in view of the vanity/doorway; the nook it leaves gets a low linen chest and
+// the half wall that screened it comes out.
 export const TOILETS = {
   'Where it is, cabinet above': 'cabinet',
   'Where it is, open shelves above': 'shelves',
-  'Moved to towel wall (drain moves), linen chest in nook': 'towelwall',
+  'Moved to towel wall (drain moves), half wall removed, linen chest in nook': 'towelwall',
 };
 export const TOWEL_WALL = { z0: 4.9, z1: SHOWER_Z0 }; // between the tub corner and the shower opening
 export const HARDWARE = {
@@ -96,7 +124,7 @@ export const HARDWARE = {
 export const REMODEL_DEFAULTS = {
   wall: 'Warm white', floor: 'Warm gray porcelain', tile: 'White subway', vanity: 'Natural walnut',
   vstyle: 'Doors + center drawer bank', tub: 'Freestanding oval', hardware: 'Brushed brass',
-  shower: 'Tiled, in today\'s 46" opening', toilet: 'Where it is, cabinet above',
+  shower: 'Tiled, in today\'s 46" opening', toilet: 'Where it is, cabinet above', mirror: 'Round',
 };
 
 export function remodelMaterials(o) {
@@ -232,10 +260,13 @@ export function buildRemodel(root, mats, o) {
       root.add(box(px, cy0 + 0.15, D - cd - 0.1, px + 0.04, cy0 + 0.7, D - cd - 0.04, hw));
     }
   }
-  const pony = halfWall(wallMat, trimMat, { cap: std('#9b7a52', { roughness: 0.45 }), base: 0.5 });
-  root.add(pony.group);
-  pony.group.add(cyl(0.12, 0.26, std('#f2efe8', { roughness: 0.8 }), pony.len - 0.4, pony.topY, pony.thick / 2, 20));
-  pony.group.add(cyl(0.05, 0.1, std('#6c8a70', { roughness: 0.5 }), pony.len - 1.0, pony.topY, pony.thick / 2, 12));
+  // the half wall only screens the toilet in today's spot; when the toilet moves it comes out
+  if (toiletAt !== 'towelwall') {
+    const pony = halfWall(wallMat, trimMat, { cap: std('#9b7a52', { roughness: 0.45 }), base: 0.5 });
+    root.add(pony.group);
+    pony.group.add(cyl(0.12, 0.26, std('#f2efe8', { roughness: 0.8 }), pony.len - 0.4, pony.topY, pony.thick / 2, 20));
+    pony.group.add(cyl(0.05, 0.1, std('#6c8a70', { roughness: 0.5 }), pony.len - 1.0, pony.topY, pony.thick / 2, 12));
+  }
 
   // ---------------- Floor-standing double vanity (full storage to the floor) ----------------
   // Same 5.2 ft run as today's vanity. Toe kick only, no open space underneath.
@@ -308,16 +339,18 @@ export function buildRemodel(root, mats, o) {
       root.add(box(sx + d - 0.02, fy + 0.18, fz - 0.02, sx + d + 0.02, fy + 0.22, fz + 0.22, hw));
     }
   }
-  // mirrors (round, thin frame) + backlit ring
+  // mirrors (chosen shape, thin frame) + backlit glow; bottom held just above the backsplash
   const mir = std('#c9d3de', { metalness: 0.7, roughness: 0.05, emissive: '#8c97a4', emissiveIntensity: 0.65 });
-  const mr = 1.0;
+  const mdef = MIRRORS[o.mirror] || MIRRORS.Round;
+  const my = mdef.h > 2.2 ? 5.25 : 5.3;
+  const haloMat = new THREE.MeshBasicMaterial({ color: '#ffe3b0', transparent: true, opacity: 0.55, toneMapped: false });
   for (const sx of sinkCenters) {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(mr, 64), mir);
-    m.position.set(sx, 5.3, 0.06); root.add(m);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(mr + 0.03, 0.03, 12, 72), hw);
-    ring.position.set(sx, 5.3, 0.07); root.add(ring);
-    const halo = new THREE.Mesh(new THREE.RingGeometry(mr + 0.06, mr + 0.14, 64), new THREE.MeshBasicMaterial({ color: '#ffe3b0', transparent: true, opacity: 0.55, toneMapped: false }));
-    halo.position.set(sx, 5.3, 0.02); root.add(halo);
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(mirrorPts(mdef))), mir);
+    m.position.set(sx, my, 0.06); root.add(m);
+    const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(ringShape(mdef, -0.01, 0.05), { depth: 0.05, bevelEnabled: false }), hw);
+    frame.position.set(sx, my, 0.03); root.add(frame);
+    const halo = new THREE.Mesh(new THREE.ShapeGeometry(ringShape(mdef, 0.07, 0.17)), haloMat);
+    halo.position.set(sx, my, 0.02); root.add(halo);
   }
   const mx = (sinkCenters[0] + sinkCenters[1]) / 2, ctop = vy1 + 0.14;
   if (tower) {
