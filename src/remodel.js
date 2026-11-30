@@ -296,12 +296,17 @@ export function buildRemodel(root, mats, o) {
   for (const sx of sinkCenters) {
     root.add(basin(roundedPoly(rectPts(sx - sinkHalf[0], 0.45, sx + sinkHalf[0], 1.35), 0.12), vy1 - 0.45, vy1 + 0.13, std('#f6f6f4', { roughness: 0.15, side: THREE.DoubleSide })));
     root.add(cyl(0.08, 0.02, hw, sx, vy1 - 0.44, 0.9, 16));
-    // wall-mount faucet (spout over bowl) + lever handle
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 20), hw);
-    base.rotation.x = Math.PI / 2; base.position.set(sx, 3.9, 0.03); root.add(base);
-    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.85, 12), hw);
-    sp.rotation.x = Math.PI / 2; sp.position.set(sx, 3.9, 0.46); root.add(sp);
-    root.add(cyl(0.025, 0.28, hw, sx + 0.5, 3.76, 0.04, 10));
+    // deck-mount widespread faucet behind the bowl: arched spout + two lever handles
+    const fy = vy1 + 0.14, fz = 0.27;
+    root.add(cyl(0.07, 0.04, hw, sx, fy, fz, 20));
+    root.add(cyl(0.045, 0.7, hw, sx, fy, fz, 14));
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 10, 20, Math.PI), hw);
+    arc.rotation.y = -Math.PI / 2; arc.position.set(sx, fy + 0.7, fz + 0.2); root.add(arc);
+    root.add(cyl(0.03, 0.08, hw, sx, fy + 0.62, fz + 0.4, 12));
+    for (const d of [-0.4, 0.4]) {
+      root.add(cyl(0.05, 0.2, hw, sx + d, fy, fz, 14));
+      root.add(box(sx + d - 0.02, fy + 0.18, fz - 0.02, sx + d + 0.02, fy + 0.22, fz + 0.22, hw));
+    }
   }
   // mirrors (round, thin frame) + backlit ring
   const mir = std('#c9d3de', { metalness: 0.7, roughness: 0.05, emissive: '#8c97a4', emissiveIntensity: 0.65 });
@@ -327,26 +332,34 @@ export function buildRemodel(root, mats, o) {
     }
     root.add(box(cx0 + 0.2, ty0, 0.3, cx1 - 0.2, ty0 + 0.25, 0.8, std('#e9e3d8', { roughness: 0.9 }))); // rolled towels
   } else {
-    // slim sconce between the mirrors
-    root.add(box(mx - 0.03, 4.55, 0.0, mx + 0.03, 6.1, 0.08, hw));
-    root.add(box(mx - 0.015, 4.7, 0.08, mx + 0.015, 5.95, 0.14, std('#fff2d4', { emissive: '#ffe2a8', emissiveIntensity: 2 }), false));
+    // wood tray on the counter between the sinks
     root.add(box(mx - 0.3, ctop, 0.25, mx + 0.3, ctop + 0.06, 0.7, std('#8a6a4b', { roughness: 0.5 })));
   }
-  const sl = new THREE.PointLight('#ffdcab', 14, 12, 2); sl.position.set(mx, 5.3, tower ? 1.4 : 0.5); lights.push(sl);
+  // today's center outlet stays where it is, just above the backsplash (inside the tower's open cubby)
+  root.add(box(mx - 0.1, ctop + 0.4, 0, mx + 0.1, ctop + 0.72, 0.03, std('#f8f7f3', { roughness: 0.4 }), false));
+  // new sconces on today's two junction boxes above the mirrors: round backplate, short arm,
+  // opal-glass shade facing down
+  const shadeMat = std('#fff3d6', { emissive: '#ffe2a8', emissiveIntensity: 1.3, roughness: 0.3 });
+  for (const lx of [6.8, 9.6]) {
+    const sy = 6.95;
+    const plate = cyl(0.14, 0.04, hw, 0, 0, 0, 24); plate.rotation.x = Math.PI / 2; plate.position.set(lx, sy, 0.02); root.add(plate);
+    root.add(box(lx - 0.025, sy - 0.025, 0.04, lx + 0.025, sy + 0.025, 0.42, hw));
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.32, 28, 1, true), hw);
+    shade.material = hw; shade.position.set(lx, sy - 0.08, 0.5); root.add(shade);
+    root.add(cyl(0.22, 0.03, shadeMat, lx, sy - 0.25, 0.5, 28));
+    const l = new THREE.PointLight('#ffdcab', 9, 12, 2); l.position.set(lx, sy - 0.4, 0.7); lights.push(l);
+  }
   // counter accessories
   root.add(cyl(0.11, 0.5, std('#d9d2c4', { roughness: 0.6 }), sinkCenters[0] - 0.95, ctop, 0.4, 20));
   root.add(cyl(0.1, 0.42, std('#26302a', { roughness: 0.5 }), sinkCenters[1] + 0.95, ctop, 0.4, 20));
 
   // ---------------- Accessories ----------------
-  // heated towel ladder on the west wall (gives way to the toilet in the towel-wall layout)
+  // plain towel bar on the west wall (gives way to the toilet in the towel-wall layout)
   if (toiletAt !== 'towelwall') {
-    for (const z of [5.6, 6.5]) root.add(box(0.0, 1.8, z, 0.12, 5.4, z + 0.06, hw));
-    for (let i = 0; i < 5; i++) {
-      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 10), hw);
-      r.rotation.x = Math.PI / 2; r.position.set(0.14, 2.3 + i * 0.7, 6.05); root.add(r);
-    }
-    root.add(towel(0.18, 5.7, 6.4, 4.6, 1.6, '#e8e1d6'));
-    root.add(towel(0.18, 5.7, 6.4, 3.2, 1.1, '#9fb0a0'));
+    for (const z of [5.35, 6.75]) root.add(box(0.0, 4.55, z, 0.2, 4.65, z + 0.06, hw));
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.46, 10), hw);
+    bar.rotation.x = Math.PI / 2; bar.position.set(0.18, 4.6, 6.08); root.add(bar);
+    root.add(towel(0.2, 5.5, 6.65, 4.6, 1.8, '#e8e1d6'));
   }
   // art
   const art = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), std('#ffffff', { map: TX.abstractArt(), roughness: 0.8 }));
@@ -390,13 +403,21 @@ function buildTub(root, kind, { hw, acrylic, white, mkTile, cabMat }) {
     root.add(box(0, y1, 0, xLen, y1 + 0.06, 0.08, quartz));
     root.add(box(0, y1, 0, 0.08, y1 + 0.06, zLen, quartz));
   };
-  const floorFiller = (fx, fz) => {
-    root.add(cyl(0.05, 3.1, hw, fx, 0, fz, 16));
-    root.add(cyl(0.12, 0.1, hw, fx, 0, fz, 20));
-    const arm = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.04, 10, 24, Math.PI / 2), hw);
-    arm.position.set(fx - 0.4, 2.7, fz); root.add(arm);
-    root.add(cyl(0.05, 0.02, hw, fx - 0.4, 2.62, fz, 14));
-    for (const d of [-0.16, 0.16]) root.add(sphere(0.06, hw, fx + 0.01, 2.8 + d * 0.4, fz + d));
+  // tub-rim-mount filler on the tub's east end: two posts, gooseneck spout + handshower cradle
+  const rimFiller = (fx, fy, fz) => {
+    const g = new THREE.Group();
+    for (const d of [-0.3, 0.3]) {
+      g.add(cyl(0.04, 0.35, hw, 0, 0, d, 12));
+      g.add(box(-0.02, 0.33, d - 0.1, 0.02, 0.37, d + 0.1, hw));
+    }
+    g.add(cyl(0.045, 0.55, hw, 0, 0, 0, 14));
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 10, 20, Math.PI), hw);
+    arc.position.set(-0.22, 0.55, 0); g.add(arc);
+    g.add(cyl(0.03, 0.08, hw, -0.44, 0.47, 0, 12));
+    const hs = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.35, 12), hw);
+    hs.rotation.x = Math.PI / 2; hs.position.set(0.02, 0.42, -0.55); g.add(hs);
+    g.position.set(fx, fy, fz);
+    root.add(g);
   };
   const deckFaucet = (fx, fz, rotY = 0) => {
     const g = new THREE.Group();
@@ -429,7 +450,7 @@ function buildTub(root, kind, { hw, acrylic, white, mkTile, cabMat }) {
     } else {
       root.add(cyl(0.6, 0.05, std('#2b2b2b'), 2.8, 0, 1.95, 32)); // plinth shadow
     }
-    floorFiller(5.55, 1.95);
+    rimFiller(claw ? 5.05 : 4.98, claw ? 0.45 + 1.66 : 0.05 + 1.86, 1.95);
     return;
   }
 
@@ -500,7 +521,7 @@ function buildTub(root, kind, { hw, acrylic, white, mkTile, cabMat }) {
 
 /**
  * Tiled shower in today's 46" recess (no wall changes): tiled floor-to-ceiling with a low curb,
- * corner bench, niche, rain head and frameless glass: a fixed panel plus a 24" hinged door at the
+ * corner bench, niche, new shower head in today's spot and frameless glass: a fixed panel plus a 24" hinged door at the
  * north end, away from the toilet. Frame: local +x runs north along the glass from the back wall,
  * +z = room (east), stall at -z.
  */
@@ -529,9 +550,12 @@ function buildTodayShower(root, { hw, mkTile, tileWorld, lights }) {
   fr.add(box(0.5, 4.52, -SD, 2.1, 4.58, -SD + 0.12, quartz, false));
   fr.add(cyl(0.07, 0.5, std('#d8c9b3', { roughness: 0.6 }), 0.9, 4.6, -SD + 0.08, 16));
   fr.add(cyl(0.06, 0.45, std('#9aa58f', { roughness: 0.6 }), 1.3, 4.6, -SD + 0.08, 16));
-  // ceiling rain head, valve + slide-bar handheld on the left (back-wall-end) side wall
-  fr.add(cyl(0.03, 0.4, hw, FL / 2 - 0.3, H - 0.4, -SD / 2, 12));
-  fr.add(cyl(0.45, 0.05, hw, FL / 2 - 0.3, H - 0.45, -SD / 2, 36));
+  // new shower head where today's is (left side wall, arm angled down), valve + slide-bar
+  // handheld on the same wall
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 10), hw);
+  arm.rotation.z = Math.PI / 2 - 0.25; arm.position.set(0.25, 6.2, -SD * 0.45); fr.add(arm);
+  fr.add(cyl(0.06, 0.04, hw, 0.02, 6.26, -SD * 0.45, 16));
+  const head = cyl(0.3, 0.04, hw, 0.52, 6.0, -SD * 0.45, 36); head.rotation.z = 0.35; fr.add(head);
   const valve = cyl(0.22, 0.05, hw, 0, 0, 0, 24); valve.rotation.z = Math.PI / 2; valve.position.set(0.06, 3.8, -SD / 2); fr.add(valve);
   fr.add(box(0.02, 3.2, -SD / 2 - 0.9, 0.08, 6.2, -SD / 2 - 0.85, hw));
   { const l = new THREE.PointLight('#ffe6c0', 12, 10, 2);

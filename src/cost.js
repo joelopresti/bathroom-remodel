@@ -70,18 +70,18 @@ export function estimate(o, region = 'US national average') {
   add('Shower', `Mortar-bed pan + mosaic floor (${panSqft} sq ft), low curb`, r(1500, 3000));
   add('Shower', 'Tiled bench + niche', r(500, 1400));
   add('Shower', 'Frameless glass: fixed panel + 24" door', shower === 'walkin' ? r(1800, 4000) : r(1500, 3500));
-  add('Shower', 'Valve, rain head, slide-bar handheld (fixtures + plumbing)', r(1100, 3000));
+  add('Shower', shower === 'walkin' ? 'Valve, rain head, slide-bar handheld (fixtures + plumbing)' : 'Valve, new shower head (same spot), slide-bar handheld', shower === 'walkin' ? r(1100, 3000) : r(800, 2200));
 
   // ---- Tub area
   const tub = TUBS[o.tub];
   const splash = (sq) => r(sq * tlo, sq * thi);
   if (tub === 'oval') {
     add('Tub area', 'Freestanding oval tub (acrylic)', r(1200, 3500));
-    add('Tub area', 'Floor-mount tub filler', r(400, 1200));
+    add('Tub area', 'Tub-rim-mount filler + handshower', r(350, 1000));
     add('Tub area', 'Install, new supply + drain through floor', r(1500, 4000));
   } else if (tub === 'clawfoot') {
     add('Tub area', 'Clawfoot roll-top tub (acrylic or cast iron)', r(1800, 5000));
-    add('Tub area', 'Floor-mount tub filler', r(400, 1200));
+    add('Tub area', 'Tub-rim-mount filler + handshower', r(350, 1000));
     add('Tub area', 'Install, new supply + drain through floor, floor reinforcement check', r(1800, 4500));
   } else if (tub === 'builtin') {
     add('Tub area', 'Drop-in soaker tub', r(600, 1800));
@@ -120,9 +120,10 @@ export function estimate(o, region = 'US national average') {
   add('Vanity', `62" floor-standing double vanity (${o.vanity}${vdef?.kind === 'wood' ? ', wood' : ', painted'})`, vdef?.kind === 'wood' ? r(2200, 5500) : r(1500, 4500));
   if (tower) add('Vanity', 'Center linen tower on counter', r(800, 2000));
   add('Vanity', 'Quartz/marble top with two undermount sinks', r(1200, 3000));
-  add('Vanity', 'Two wall-mount faucets + in-wall rough-in', r(1000, 2600));
+  add('Vanity', 'Two deck-mount widespread faucets', r(500, 1600));
   add('Vanity', 'Install + plumbing hookup', r(400, 900));
-  add('Vanity', 'Two round mirrors' + (tower ? '' : ' + slim sconce'), tower ? r(300, 900) : r(500, 1500));
+  add('Vanity', 'Two round mirrors', r(300, 900));
+  add('Vanity', 'Two new sconces on the existing boxes (no rewiring)', r(300, 900));
 
   // ---- Floor, walls, electrical, accessories
   const floorSqft = Math.round(area(roomPoly()));
@@ -133,8 +134,7 @@ export function estimate(o, region = 'US national average') {
   add('Electrical & lighting', 'Recessed lights (5) + dimmer', r(900, 2000));
   add('Electrical & lighting', 'Exhaust fan replacement', r(300, 700));
   add('Electrical & lighting', 'GFCI outlets + wiring updates', r(300, 900));
-  if (toilet !== 'towelwall') add('Accessories', 'Heated towel ladder (hardwired)', r(500, 1400));
-  add('Accessories', `Towel hooks, paper holder, misc hardware (${o.hardware})`, r(150, 500));
+    add('Accessories', `Towel hooks, paper holder, misc hardware (${o.hardware})`, r(150, 500));
 
   // ---- Contingency
   const sub = items.reduce((s, i) => [s[0] + i.low, s[1] + i.high], [0, 0]);

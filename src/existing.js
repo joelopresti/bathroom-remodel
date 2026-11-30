@@ -162,7 +162,7 @@ export function buildExisting(root, mats) {
     lights.push(l);
   }
   // outlets/switch (tiny)
-  for (const [x, y] of [[7.5, 3.45], [10.3, 3.45]]) root.add(box(x, y, 0, x + 0.16, y + 0.26, 0.03, trimMat, false));
+  for (const [x, y] of [[8.12, 3.45], [10.3, 3.45]]) root.add(box(x, y, 0, x + 0.16, y + 0.26, 0.03, trimMat, false));
 
   // ---------------- Fiberglass shower stall (recessed in the west wall, glass faces east) ----------------
   // One-piece unit, 46" opening: seat in the right-hand back corner, valve and corner shelf on the
