@@ -4,7 +4,8 @@
 // They are planning numbers, not quotes: labor varies a lot by region and contractor.
 import { DIM } from './helpers.js';
 import { roomPoly, SHOWER } from './shell.js';
-import { TILES, FLOORS, TUBS, SHOWERS, TOILETS, VANITIES, VANITY_STYLES, ALCOVE } from './remodel.js';
+import { TOILET_X } from './existing.js';
+import { TILES, FLOORS, TUBS, SHOWERS, TOILETS, VANITIES, VANITY_STYLES, ALCOVE, towelWallToiletZ } from './remodel.js';
 
 export const REGIONS = {
   'US national average': 1.0,
@@ -94,8 +95,7 @@ export function estimate(o, region = 'US national average') {
     add('Tub area', `Tile: apron + backsplash (~38 sq ft, ${o.tile})`, splash(38));
     add('Tub area', 'Deck-mount faucet + install/plumbing', r(1100, 3000));
   } else {
-    add('Tub area', 'Built-in window seat with drawers + cushion', r(1500, 4000));
-    add('Tub area', 'Floor-to-ceiling linen cabinet', r(1200, 3500));
+    add('Tub area', 'Built-in window bench, 66" with linen drawers + cushion', r(1800, 4500));
     add('Tub area', 'Cap tub supply + drain', r(300, 800));
   }
 
@@ -103,7 +103,8 @@ export function estimate(o, region = 'US national average') {
   const toilet = TOILETS[o.toilet];
   add('Toilet', 'New toilet + install', r(500, 1300));
   if (toilet === 'towelwall') {
-    add('Toilet', 'Move drain + vent ~4-5 ft (joist direction matters; slab costs more)', r(1500, 4500));
+    const run = Math.round(Math.hypot(TOILET_X - 1.0, (DIM.D - 1.0) - towelWallToiletZ(o)));
+    add('Toilet', `Move drain + vent ~${run} ft (joist direction matters; slab costs more)`, r(1500 + (run - 4) * 250, 4500 + (run - 4) * 500));
     add('Toilet', 'New supply line + relocate floor register', r(400, 1000));
     add('Toilet', 'Shelf above toilet', r(100, 300));
     add('Toilet', 'Linen chest in the nook', r(300, 1200));

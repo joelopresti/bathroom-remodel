@@ -96,7 +96,7 @@ export const TUBS = {
   'Clawfoot roll-top': 'clawfoot',
   'Built-in soaker, tiled': 'builtin',
   'Corner soaker, tiled (like today)': 'corner',
-  'No tub: window seat + linen cabinet': 'none',
+  'No tub: built-in window bench with drawers': 'none',
 };
 // 'today' keeps today's walls: tiled shower in the existing 46" recess.
 // 'walkin' enlarges the recess into a bigger walk-in (moves walls).
@@ -106,7 +106,7 @@ export const SHOWERS = {
 };
 // Today the toilet sits in a ~32" space between the shower glass and the switch-wall corner
 // (code minimum 30"). The only other spot that fits without moving walls is the towel wall
-// (west wall between the tub and the shower opening, ~33" wide): drain moves ~4-5 ft, and the
+// (west wall, centered between the tub area and the shower opening): drain moves ~4-6 ft, and the
 // toilet ends up in view of the vanity/doorway; the nook it leaves gets a low linen chest and
 // the half wall that screened it comes out.
 export const TOILETS = {
@@ -114,7 +114,13 @@ export const TOILETS = {
   'Where it is, open shelves above': 'shelves',
   'Moved to towel wall (drain moves), half wall removed, linen chest in nook': 'towelwall',
 };
-export const TOWEL_WALL = { z0: 4.9, z1: SHOWER_Z0 }; // between the tub corner and the shower opening
+// Where the tub-area footprint ends along the west wall (z), per tub choice.
+const TUB_EDGE_Z = { oval: 3.3, clawfoot: 3.3, builtin: 2.75, corner: 4.9, none: 1.6 };
+/** Moved toilet's centerline on the west wall: halfway between the tub area and the shower opening. */
+export function towelWallToiletZ(o) {
+  const z1 = SHOWERS[o.shower] === 'walkin' ? ALCOVE.z0 : SHOWER_Z0;
+  return ((TUB_EDGE_Z[TUBS[o.tub]] ?? 4.9) + z1) / 2;
+}
 export const HARDWARE = {
   'Brushed brass': { color: '#c6a15a', rough: 0.3 },
   'Matte black': { color: '#1d1d1f', rough: 0.55 },
@@ -216,8 +222,8 @@ export function buildRemodel(root, mats, o) {
   // ---------------- Toilet + half wall (half wall refreshed with an oak cap) ----------------
   const toiletAt = TOILETS[o.toilet];
   if (toiletAt === 'towelwall') {
-    // toilet on the west wall, facing east, centered between the tub corner and the shower opening
-    const tz = (TOWEL_WALL.z0 + TOWEL_WALL.z1) / 2;
+    // toilet on the west wall, facing east, halfway between the tub area and the shower opening
+    const tz = towelWallToiletZ(o);
     const t = toilet(0, 0, { modern: true });
     t.rotation.y = -Math.PI / 2; // tank against x = 0, bowl pointing east
     t.position.set(0, 0, tz);
@@ -396,10 +402,11 @@ export function buildRemodel(root, mats, o) {
   }
   // art
   const art = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), std('#ffffff', { map: TX.abstractArt(), roughness: 0.8 }));
-  art.rotation.y = Math.PI / 2; art.position.set(0.07, 5.5, 2.0); art.castShadow = true; root.add(art);
-  root.add(box(0, 4.35, 0.85, 0.06, 6.65, 3.15, std('#3a2f26')));
+  const artZ = toiletAt === 'towelwall' ? 1.55 : 2.0;
+  art.rotation.y = Math.PI / 2; art.position.set(0.07, 5.5, artZ); art.castShadow = true; root.add(art);
+  root.add(box(0, 4.35, artZ - 1.15, 0.06, 6.65, artZ + 1.15, std('#3a2f26')));
   const inner = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), art.material);
-  inner.rotation.y = Math.PI / 2; inner.position.set(0.075, 5.5, 2.0); root.add(inner);
+  inner.rotation.y = Math.PI / 2; inner.position.set(0.075, 5.5, artZ); root.add(inner);
   // runner
   const run = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.1), std('#ffffff', { map: TX.fit(TX.fabric('#cdbfae'), 4.6, 1.1), roughness: 1 }));
   run.rotation.x = -Math.PI / 2; run.position.set(8.3, 0.025, 2.9); run.receiveShadow = true; root.add(run);
@@ -527,29 +534,20 @@ function buildTub(root, kind, { hw, acrylic, white, mkTile, cabMat }) {
     return;
   }
 
-  // 'none': built-in window seat with drawers + a floor-to-ceiling linen cabinet beside it
-  const seatX1 = 4.4, sd = 1.6, sh = 1.55;
+  // 'none': built-in window bench running wall to the vanity, linen drawers below + cushion
+  const seatX1 = 5.5, sd = 1.6, sh = 1.55, nd = 4;
   root.add(box(0, 0, 0, seatX1, 0.3, sd - 0.2, std('#2a2826', { roughness: 0.9 })));
   root.add(box(0, 0.3, 0, seatX1, sh, sd, cabMat));
-  const third = seatX1 / 3;
-  for (let i = 0; i < 3; i++) {
-    const a = i * third, b = a + third;
+  const dw = seatX1 / nd;
+  for (let i = 0; i < nd; i++) {
+    const a = i * dw, b = a + dw;
     root.add(box(a + 0.03, 0.33, sd, b - 0.03, sh - 0.05, sd + 0.04, cabMat));
     root.add(box((a + b) / 2 - 0.3, sh - 0.35, sd + 0.04, (a + b) / 2 + 0.3, sh - 0.3, sd + 0.1, hw));
   }
-  root.add(box(0.05, sh, 0.05, seatX1 - 0.05, sh + 0.3, sd - 0.05, std('#ffffff', { map: TX.fit(TX.fabric('#d8cfc0'), 4, 1.5), roughness: 1 })));
-  for (const [x, c] of [[0.6, '#9fb0a0'], [1.4, '#e8e1d6'], [3.6, '#c9a98a']]) {
+  root.add(box(0.05, sh, 0.05, seatX1 - 0.05, sh + 0.3, sd - 0.05, std('#ffffff', { map: TX.fit(TX.fabric('#d8cfc0'), 5, 1.5), roughness: 1 })));
+  for (const [x, c] of [[0.6, '#9fb0a0'], [1.4, '#e8e1d6'], [4.7, '#c9a98a']]) {
     const p = box(x - 0.35, sh + 0.3, 0.15, x + 0.35, sh + 1.0, 0.45, std(c, { roughness: 1 })); p.rotation.x = -0.15; root.add(p);
   }
-  const lx0 = 4.45, lx1 = 5.5, lt = 7.2, ld = 1.6;
-  root.add(box(lx0, 0, 0, lx1, lt, ld - 0.04, cabMat));
-  const lm = (lx0 + lx1) / 2;
-  for (const [a, b] of [[lx0, lm], [lm, lx1]]) root.add(box(a + 0.02, 3.3, ld - 0.04, b - 0.02, lt - 0.02, ld, cabMat));
-  for (const [y0, y1] of [[0.35, 1.3], [1.32, 2.3], [2.32, 3.28]]) {
-    root.add(box(lx0 + 0.02, y0, ld - 0.04, lx1 - 0.02, y1, ld, cabMat));
-    root.add(box(lm - 0.25, y1 - 0.25, ld, lm + 0.25, y1 - 0.2, ld + 0.07, hw));
-  }
-  for (const x of [lm - 0.1, lm + 0.06]) root.add(box(x, 4.4, ld, x + 0.04, 5.1, ld + 0.07, hw));
 }
 
 /**

@@ -4,7 +4,7 @@
     npm run dev      # http://localhost:5173
 
 - **Existing / Compare / Remodel** buttons (Compare = draggable before/after slider)
-- Remodel options are live dropdowns: shower (tiled in today's 46" opening, or a bigger walk-in that moves walls), storage above the toilet (cabinet or open shelves), wall color, floor, shower tile, tub (freestanding oval, clawfoot, built-in soaker, corner soaker, or no tub with window seat + linen cabinet), vanity finish, vanity layout (floor-standing: doors + drawer bank, or drawers + center linen tower), hardware
+- Remodel options are live dropdowns: shower (tiled in today's 46" opening, or a bigger walk-in that moves walls), storage above the toilet (cabinet or open shelves), wall color, floor, shower tile, tub (freestanding oval, clawfoot, built-in soaker, corner soaker, or no tub with a built-in window bench with drawers), vanity finish, vanity layout (floor-standing: doors + drawer bank, or drawers + center linen tower), hardware
 - Camera presets along the bottom; the "cutaway" hides walls facing away from you when orbiting outside
 
 ## Editing

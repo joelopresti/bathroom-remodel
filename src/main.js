@@ -65,6 +65,13 @@ function fillSelect(id, obj, key) {
   sel.value = state.opts[key];
   sel.addEventListener('change', () => { state.opts[key] = sel.value; rebuildRemodel(); renderCost(); });
 }
+{ // collapse / expand the finishes panel so it never has to cover the room
+  const opts = document.getElementById('opts'), tgl = document.getElementById('optsToggle');
+  tgl.addEventListener('click', () => {
+    const c = opts.classList.toggle('collapsed');
+    tgl.textContent = c ? 'Show' : 'Hide'; tgl.setAttribute('aria-expanded', String(!c));
+  });
+}
 fillSelect('o-wall', WALLS, 'wall');
 fillSelect('o-floor', FLOORS, 'floor');
 fillSelect('o-tile', TILES, 'tile');
