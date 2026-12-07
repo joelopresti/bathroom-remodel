@@ -26,6 +26,8 @@
 //    homeadvisor.com/cost/bathrooms/install-a-bath-fan ($241-564 national)
 //  Paint: angi.com/articles/cost-paint-bathroom.htm and fixr.com/costs/paint-bathroom ($200-500 national);
 //    match.angi.com Richmond small painting jobs ($429-1,165)
+//  Floor waterproofing: latestcost.com/schluter-ditra-cost-per-square-foot-installation-prices ($3.50-7.50/sq ft Ditra installed;
+//    waterproofing adds $2-8/sq ft); Home Depot RedGard 1 gal $55.97-77.53, 35-40 sq ft/gal as a waterproof membrane
 //  Demolition: thisoldhouse.com/bathrooms/bathroom-demolition-cost ($658-2,469 national, avg $1,445)
 //  Permits: chesterfield.gov residential fee schedule FY2027; permitprice.com/virginia/chesterfield-county
 //    (trade permits ~$57-114 each + 2% levy; fixture swaps in place generally need none)
@@ -150,6 +152,11 @@ export function estimate(o, region = Object.keys(REGIONS)[0]) {
   const fc = FLOOR_COST[o.floor] || [7, 15];
   const vinylFloor = /vinyl/i.test(o.floor);
   add('Floor & walls', `Floor: ${o.floor} (${floorSqft} sq ft installed)`, r(floorSqft * fc[0], floorSqft * fc[1]), vinylFloor ? 'Richmond vinyl plank $3-8/sq ft installed' : 'Richmond tile $6-9 (homeyou, 389 jobs) to $8-15/sq ft for small rooms');
+  // Floor waterproofing (part of the flooring scope). Tile: a sheet or liquid membrane over the
+  // subfloor, lapped a few inches up the walls. Vinyl planks are waterproof but their seams and
+  // edges aren't, so: waterproof underlayment + sealed perimeter at the shower, toilet and walls.
+  if (vinylFloor) add('Floor & walls', `Floor waterproofing: waterproof underlayment + sealed perimeter (${floorSqft} sq ft)`, r(floorSqft * 1, floorSqft * 2.5), 'not locally sourced');
+  else add('Floor & walls', `Floor waterproofing membrane under tile, lapped up walls (${floorSqft} sq ft)`, r(floorSqft * 2, floorSqft * 5), 'membrane adds $2-8/sq ft installed; RedGard $56-78/gal at ~35-40 sq ft/gal; Ditra $1.50-3/sq ft');
   add('Floor & walls', `Paint walls + ceiling (${o.wall})`, r(300, 900), '$200-500 national; Richmond small painting jobs $429-1,165');
   add('Floor & walls', 'Trim + baseboard, caulk', r(300, 800), 'not locally sourced');
   add('Electrical & lighting', 'Recessed LED lights (5) + dimmer', r(750, 1500), 'Richmond $138-276/light; Virginia $162-432');

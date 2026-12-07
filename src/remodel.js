@@ -120,7 +120,7 @@ export const HARDWARE = {
 export const REMODEL_DEFAULTS = {
   wall: 'Warm white', floor: 'Gray tile-look vinyl', tile: 'White subway', vanity: Object.keys(VANITIES)[0],
   vstyle: 'Doors + center drawer bank', tub: 'No tub: freestanding bench under the window', hardware: 'Polished chrome',
-  shower: 'Tiled, in today\'s 46" opening', toilet: 'Where it is, cabinet above', mirror: 'Round',
+  shower: 'Tiled, in today\'s 46" opening', toilet: 'Moved to towel wall (drain moves), half wall removed, nook left open', mirror: 'Round',
 };
 
 export function remodelMaterials(o) {
