@@ -121,7 +121,8 @@ export function estimate(o, region = Object.keys(REGIONS)[0]) {
     add('Tub area', 'Deck-mount faucet + install/plumbing', r(1100, 3000));
   } else {
     add('Tub area', 'Freestanding 48" bench + cushion and baskets (purchased)', r(150, 500), '', false);
-    add('Tub area', 'Cap tub supply + drain', r(250, 600), 'plumber visit; Richmond plumbers $75-150/hr + dispatch');
+    if (TOILETS[o.toilet] === 'towelwall') add('Tub area', 'Cap tub supply lines (drain + vent reused for the toilet)', r(200, 450), 'plumber visit; Richmond plumbers $75-150/hr + dispatch');
+    else add('Tub area', 'Cap tub supply + drain', r(250, 600), 'plumber visit; Richmond plumbers $75-150/hr + dispatch');
   }
 
   // ---- Toilet
@@ -129,8 +130,14 @@ export function estimate(o, region = Object.keys(REGIONS)[0]) {
   add('Toilet', 'New basic toilet + install', r(300, 800), 'Richmond: $289-770 (Today\'s Homeowner), $320-840 (HomeBlue)');
   if (toilet === 'towelwall') {
     const run = Math.round(Math.hypot(TOILET_X - 1.0, (DIM.D - 1.0) - towelWallToiletZ(o)));
-    add('Toilet', `Move drain + vent ~${run} ft (joist direction matters; slab costs more)`, r(1500 + (run - 4) * 250, 4500 + (run - 4) * 500));
-    add('Toilet', 'New supply line + relocate floor register', r(400, 1000));
+    if (tub === 'none') {
+      // With the tub gone, the new 3" toilet drain ties in where the old tub drain joins a 3" line
+      // (the 1.5-2" tub drain pipe itself is too small), and the tub's vent serves the toilet.
+      add('Toilet', 'New 3" toilet drain to the old tub drain\'s branch, reuse tub vent (2-4 ft)', r(1000, 2500), 'assumes a plumber confirms the tie-in point, vent and joists; not locally sourced');
+    } else {
+      add('Toilet', `Move drain + vent ~${run} ft (joist direction matters; slab costs more)`, r(1500 + (run - 4) * 250, 4500 + (run - 4) * 500), 'not locally sourced');
+    }
+    add('Toilet', 'New supply line + relocate floor register', r(400, 1000), 'not locally sourced');
     add('Toilet', 'Shelf above toilet', r(100, 300));
   } else if (toilet === 'shelves') {
     add('Toilet', 'Open shelves above toilet', r(50, 200));
