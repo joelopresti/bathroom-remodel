@@ -85,7 +85,7 @@ fillSelect('o-hardware', HARDWARE, 'hardware');
 
 // ---------- Cost estimate ----------
 const money = (v) => '$' + (Math.round(v / 50) * 50).toLocaleString('en-US');
-let region = params.get('region') && REGIONS[params.get('region')] ? params.get('region') : 'US national average';
+let region = params.get('region') && REGIONS[params.get('region')] ? params.get('region') : Object.keys(REGIONS)[0];
 const regionSel = document.getElementById('o-region');
 for (const k of Object.keys(REGIONS)) regionSel.add(new Option(k, k));
 regionSel.value = region;

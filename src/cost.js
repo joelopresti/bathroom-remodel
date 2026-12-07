@@ -1,68 +1,100 @@
 // Itemized remodel cost estimate for the currently selected options.
-// Ranges are installed costs in USD, 2026 US national averages, compiled Nov 2026 from
-// This Old House, Angi, Homewyse, Inch Calculator, Block Renovation and similar guides.
-// They are planning numbers, not quotes: labor varies a lot by region and contractor.
+// Ranges are USD for the Richmond, VA area (Midlothian / Chesterfield County), sourced Dec 7, 2026.
+// Each sourced line carries a short note naming where its number came from; lines marked
+// "not locally sourced" are general ballparks. Planning numbers, not quotes.
+//
+// Sources (searched Dec 7, 2026):
+//  Floor tile, Richmond: homeyou.com/va/ceramic-tile-installation-richmond-costs ($6-9/sq ft installed, 389 projects);
+//    mechanicsvilletile.com/richmond-va-tile-floor-installation-costs ($8-15/sq ft small rooms);
+//    rva-tile.com (labor $7-20/sq ft + materials)
+//  Shower wall tile labor: richmondtileservice.com/shower-tiling-service-hanover-county-va ($4-12/sq ft)
+//  Subway tile material: Home Depot, Daltile Restore 3x6 $1.20/sq ft, Rittenhouse Square 3x6 $3.65/sq ft
+//  Vinyl plank, Richmond: delcarloflooring.com/flooring-installation-cost-in-richmond-va ($3-8/sq ft installed);
+//    houseofcarpetrichmond.com ($4-8)
+//  Shower base: Home Depot 48x36 single-threshold center-drain bases $264-319 (SlimLine, VanityFus, Timeless Home);
+//    richmondbathroomremodeling.com/richmond-va-shower-renovation-costs (pan replacement $1,500-3,000);
+//    homewyse.com/services/cost_to_install_shower_pan.html ($1,536-2,967 national)
+//  Sliding door: Home Depot 48" framed chrome sliders $322-514 (VanityFus, Angeles Home, CASAINC)
+//  Shower valve, Richmond: costtorenovate.com/projects/plumbing/shower-valve-replacement ($312-712)
+//  Toilet, Richmond: todayshomeowner.com/near-me/virginia/richmond/plumbing ($289-770);
+//    homeblue.com Richmond toilet installation ($320-840 incl. toilet)
+//  Vanity labor: homeguide.com/costs/bathroom-vanity-installation-cost ($450-950 double, national);
+//    manta.com/cost-vanity-installation-richmond-va (Richmond avg $403)
+//  Recessed lights: nailtheprice.com/electrical/install-recessed-lighting (Richmond $138-276/light);
+//    costonce.com/costs/install-recessed-lighting/virginia ($162-432/light)
+//  Exhaust fan: match.angi.com/tloc/Richmond-VA/Bath-Exhaust-Fan-Install (Richmond avg $371);
+//    homeadvisor.com/cost/bathrooms/install-a-bath-fan ($241-564 national)
+//  Paint: angi.com/articles/cost-paint-bathroom.htm and fixr.com/costs/paint-bathroom ($200-500 national);
+//    match.angi.com Richmond small painting jobs ($429-1,165)
+//  Demolition: thisoldhouse.com/bathrooms/bathroom-demolition-cost ($658-2,469 national, avg $1,445)
+//  Permits: chesterfield.gov residential fee schedule FY2027; permitprice.com/virginia/chesterfield-county
+//    (trade permits ~$57-114 each + 2% levy; fixture swaps in place generally need none)
+//  Whole-bath context: renovcost.com, ecostify.com Richmond 2026 (mid-range $12k-20k typical)
 import { DIM } from './helpers.js';
 import { roomPoly, SHOWER } from './shell.js';
 import { TOILET_X } from './existing.js';
 import { TUBS, SHOWERS, TOILETS, VANITY_PRICE, ALCOVE, towelWallToiletZ } from './remodel.js';
 
+// Prices above are what Richmond trades charge directly. Hiring one general contractor adds
+// overhead + profit: 20% is an assumption (a common rule of thumb), not a sourced figure.
 export const REGIONS = {
-  'US national average': 1.0,
-  'Lower-cost area': 0.85,
-  'Higher-cost metro': 1.25,
-  'Very high-cost (SF, NYC)': 1.45,
+  'Richmond area, through a general contractor (+20%)': 1.2,
+  'Richmond area, hiring trades directly': 1.0,
 };
 
-// Budget wall tile (ceramic, big-box store) $/sq ft material (low, high) and a labor premium for patterns.
+// Budget ceramic wall tile $/sq ft material (low, high) and a labor premium for patterns.
+// White 3x6 ceramic subway at Home Depot: $1.20 (Daltile Restore) to $3.65 (Rittenhouse Square).
 const TILE_COST = {
-  'White subway': [2, 4, 0],
-  'White vertical stack': [2, 4, 1],
+  'White subway': [1.2, 3.7, 0],
+  'White vertical stack': [1.2, 3.7, 1],
   'Navy subway': [2, 5, 0],
   'Black subway, white grout': [2, 5, 0],
   'Greige stacked': [2, 5, 1],
-  'White herringbone': [2, 5, 5],
-  'Sage herringbone': [3, 6, 5],
+  'White herringbone': [1.2, 3.7, 4],
+  'Sage herringbone': [2, 5, 4],
 };
-// Floor material $/sq ft and installed labor $/sq ft (vinyl floats/glues down; tile needs setting + grout).
+// Floor installed $/sq ft (low, high), Richmond: vinyl plank $3-8, ceramic/porcelain $6-15.
 const FLOOR_COST = {
-  'Gray tile-look vinyl': [2, 4, 3, 6],
-  'Oak-look vinyl plank': [2, 4, 3, 6],
-  'Walnut-look vinyl plank': [2, 4, 3, 6],
-  'Warm gray porcelain': [2, 5, 8, 15],
-  'Light concrete porcelain': [2, 5, 8, 15],
-  'Black & white ceramic hex': [4, 8, 10, 18],
+  'Gray tile-look vinyl': [3, 8],
+  'Oak-look vinyl plank': [3, 8],
+  'Walnut-look vinyl plank': [3, 8],
+  'Warm gray porcelain': [7, 15],
+  'Light concrete porcelain': [7, 15],
+  'Black & white ceramic hex': [9, 18],
 };
-const TILE_LABOR = [10, 20];   // $/sq ft, standard wall tile set
+// Shower wall tile labor incl. setting materials + grout, $/sq ft: Richmond-area shower tiling $4-12,
+// tile labor generally $7-20; straight-set subway sits low in that range.
+const TILE_LABOR = [6, 14];
 
 const area = (pts) => Math.abs(pts.reduce((s, [x, z], i) => { const [x2, z2] = pts[(i + 1) % pts.length]; return s + x * z2 - x2 * z; }, 0) / 2);
 const r = (a, b) => [a, b];
 
 /** Returns { items: [{ group, item, low, high, note }], low, high } for the remodel options. */
-export function estimate(o, region = 'US national average') {
+export function estimate(o, region = Object.keys(REGIONS)[0]) {
   const k = REGIONS[region] ?? 1;
   const items = [];
-  const add = (group, item, [low, high], note = '') => items.push({ group, item, low: low * k, high: high * k, note });
+  // markup = false for things you buy yourself (no contractor overhead on them)
+  const add = (group, item, [low, high], note = '', markup = true) => { const m = markup ? k : 1; items.push({ group, item, low: low * m, high: high * m, note }); };
   const tile = TILE_COST[o.tile] || [4, 10, 0];
   const tileSqft = ([lo, hi]) => r((lo + tile[0] + tile[2]), (hi + tile[1] + tile[2]));
   const H = DIM.H;
 
   // ---- Demolition & prep
-  add('Demolition & prep', 'Demo: tub, shower stall, vanity, floor, haul-away', r(1200, 2800));
-  add('Demolition & prep', 'Permits & inspections', r(300, 1500));
+  add('Demolition & prep', 'Demo: tub, shower stall, vanity, floor, haul-away', r(700, 2000), 'This Old House 2026: $658-2,469, avg $1,445');
+  add('Demolition & prep', 'Permits & inspections (Chesterfield County)', r(60, 400), 'trade permits ~$57-114 each + 2% levy; like-for-like fixture swaps generally need none');
 
   // ---- Shower
   const shower = SHOWERS[o.shower];
   const sw = shower === 'walkin' ? D_minus(ALCOVE.z0) : SHOWER.front, sd = shower === 'walkin' ? ALCOVE.depth : SHOWER.depth;
   const wallSqft = Math.round((sw + 2 * sd) * H), panSqft = Math.round(sw * sd);
   if (shower === 'walkin') add('Shower', 'Reframe corner into bigger walk-in (moves walls), drywall patch', r(2500, 6000));
-  add('Shower', `Waterproofing + backer board (${wallSqft} sq ft)`, r(wallSqft * 3, wallSqft * 6));
+  add('Shower', `Waterproofing + backer board (${wallSqft} sq ft)`, r(wallSqft * 3, wallSqft * 6), 'not locally sourced');
   const [tlo, thi] = tileSqft(TILE_LABOR);
-  add('Shower', `Wall tile: ${o.tile} (${wallSqft} sq ft installed)`, r(wallSqft * tlo, wallSqft * thi), tile[2] ? 'includes pattern/handmade labor premium' : '');
-  add('Shower', shower === 'walkin' ? `One-piece vinyl shower pan, custom size (${panSqft} sq ft), installed` : `One-piece vinyl shower pan (${panSqft} sq ft, 46" x 35" may need a custom size), installed`, shower === 'walkin' ? r(1200, 3000) : r(700, 2000));
-  add('Shower', 'Tiled niche', r(250, 700));
-  add('Shower', 'Framed bypass sliding glass door, installed', shower === 'walkin' ? r(500, 1300) : r(400, 1100));
-  add('Shower', shower === 'walkin' ? 'Valve + trim kit, shower head, slide-bar handheld (new supply location)' : 'Valve + trim kit, new shower head (same spot), slide-bar handheld', shower === 'walkin' ? r(800, 2000) : r(450, 1200));
+  add('Shower', `Wall tile: ${o.tile} (${wallSqft} sq ft installed)`, r(wallSqft * tlo, wallSqft * thi), 'Richmond shower tiling labor $4-12/sq ft; tile $1.20-3.65/sq ft at Home Depot' + (tile[2] ? '; + pattern labor premium' : ''));
+  add('Shower', shower === 'walkin' ? `One-piece vinyl shower pan, custom size (${panSqft} sq ft), installed` : `One-piece vinyl shower pan (${panSqft} sq ft, 46" x 35" may need a custom size), installed`, shower === 'walkin' ? r(1000, 2500) : r(700, 1800), 'Home Depot 48x36 bases $264-319 + install; local full pan replacements $1,500-3,000 incl. demo');
+  add('Shower', 'Tiled niche', r(250, 700), 'not locally sourced');
+  add('Shower', 'Framed bypass sliding glass door, installed', shower === 'walkin' ? r(550, 1000) : r(500, 900), 'Home Depot 48" framed chrome sliders $322-514, + ~$200-400 install');
+  add('Shower', shower === 'walkin' ? 'Valve + trim kit, shower head, slide-bar handheld (new supply location)' : 'Valve + trim kit, new shower head (same spot), slide-bar handheld', shower === 'walkin' ? r(800, 2000) : r(450, 1000), 'Richmond valve replacement $312-712, + trim/handheld');
 
   // ---- Tub area
   const tub = TUBS[o.tub];
@@ -86,13 +118,13 @@ export function estimate(o, region = 'US national average') {
     add('Tub area', `Tile: apron + backsplash (~38 sq ft, ${o.tile})`, splash(38));
     add('Tub area', 'Deck-mount faucet + install/plumbing', r(1100, 3000));
   } else {
-    add('Tub area', 'Freestanding 48" bench + cushion and baskets (purchased)', r(150, 500));
-    add('Tub area', 'Cap tub supply + drain', r(300, 800));
+    add('Tub area', 'Freestanding 48" bench + cushion and baskets (purchased)', r(150, 500), '', false);
+    add('Tub area', 'Cap tub supply + drain', r(250, 600), 'plumber visit; Richmond plumbers $75-150/hr + dispatch');
   }
 
   // ---- Toilet
   const toilet = TOILETS[o.toilet];
-  add('Toilet', 'New basic toilet + install', r(350, 800));
+  add('Toilet', 'New basic toilet + install', r(300, 800), 'Richmond: $289-770 (Today\'s Homeowner), $320-840 (HomeBlue)');
   if (toilet === 'towelwall') {
     const run = Math.round(Math.hypot(TOILET_X - 1.0, (DIM.D - 1.0) - towelWallToiletZ(o)));
     add('Toilet', `Move drain + vent ~${run} ft (joist direction matters; slab costs more)`, r(1500 + (run - 4) * 250, 4500 + (run - 4) * 500));
@@ -101,32 +133,33 @@ export function estimate(o, region = 'US national average') {
   } else if (toilet === 'shelves') {
     add('Toilet', 'Open shelves above toilet', r(50, 200));
   } else {
-    add('Toilet', 'Storage cabinet above toilet (off the shelf)', r(120, 400));
+    add('Toilet', 'Storage cabinet above toilet (off the shelf)', r(120, 400), '', false);
   }
   if (toilet === 'towelwall') add('Toilet', 'Remove half wall, patch wall + finish floor where it stood', r(400, 1100));
   else add('Toilet', 'Half wall: oak cap refresh', r(100, 300));
 
   // ---- Vanity
-  add('Vanity', `ARIEL Hamlet 66" white double vanity, quartz top + 2 undermount sinks included (Lowe's)`, r(VANITY_PRICE, VANITY_PRICE), 'quoted price, before tax/delivery');
-  add('Vanity', 'Two budget widespread faucets + drains', r(150, 400));
-  add('Vanity', 'Install + plumbing hookup', r(300, 700));
-  add('Vanity', `Two ${(o.mirror || 'Round').toLowerCase()} mirrors, framed (off the shelf)`, r(100, 300));
-  add('Vanity', 'Two new sconces on the existing boxes (no rewiring)', r(150, 450));
+  add('Vanity', `ARIEL Hamlet 66" white double vanity, quartz top + 2 undermount sinks included (Lowe's)`, r(VANITY_PRICE, VANITY_PRICE), 'your price, before tax/delivery', false);
+  add('Vanity', 'Two budget widespread faucets + drains', r(150, 400), '', false);
+  add('Vanity', 'Install + plumbing hookup (you supply the vanity)', r(400, 900), 'double vanity labor $450-950 (HomeGuide); Richmond avg $403 (Manta)');
+  add('Vanity', `Two ${(o.mirror || 'Round').toLowerCase()} mirrors, framed (off the shelf)`, r(100, 300), '', false);
+  add('Vanity', 'Two new sconces on the existing boxes (no rewiring)', r(150, 450), 'not locally sourced');
 
   // ---- Floor, walls, electrical, accessories
   const floorSqft = Math.round(area(roomPoly()));
-  const fc = FLOOR_COST[o.floor] || [2, 5, 8, 15];
-  add('Floor & walls', `Floor: ${o.floor} (${floorSqft} sq ft installed)`, r(floorSqft * (fc[0] + fc[2]), floorSqft * (fc[1] + fc[3])));
-  add('Floor & walls', `Paint walls + ceiling (${o.wall})`, r(500, 1200));
-  add('Floor & walls', 'Trim + baseboard', r(300, 800));
-  add('Electrical & lighting', 'Recessed lights (5) + dimmer', r(900, 2000));
-  add('Electrical & lighting', 'Exhaust fan replacement', r(300, 700));
-  add('Electrical & lighting', 'GFCI outlets + wiring updates', r(300, 900));
-    add('Accessories', `Towel hooks, paper holder, misc hardware (${o.hardware})`, r(150, 500));
+  const fc = FLOOR_COST[o.floor] || [7, 15];
+  const vinylFloor = /vinyl/i.test(o.floor);
+  add('Floor & walls', `Floor: ${o.floor} (${floorSqft} sq ft installed)`, r(floorSqft * fc[0], floorSqft * fc[1]), vinylFloor ? 'Richmond vinyl plank $3-8/sq ft installed' : 'Richmond tile $6-9 (homeyou, 389 jobs) to $8-15/sq ft for small rooms');
+  add('Floor & walls', `Paint walls + ceiling (${o.wall})`, r(300, 900), '$200-500 national; Richmond small painting jobs $429-1,165');
+  add('Floor & walls', 'Trim + baseboard, caulk', r(300, 800), 'not locally sourced');
+  add('Electrical & lighting', 'Recessed LED lights (5) + dimmer', r(750, 1500), 'Richmond $138-276/light; Virginia $162-432');
+  add('Electrical & lighting', 'Exhaust fan replacement', r(250, 550), 'Richmond avg $371 (Angi)');
+  add('Electrical & lighting', 'GFCI outlets + wiring updates', r(200, 600), 'not locally sourced');
+  add('Accessories', `Towel hooks, paper holder, misc hardware (${o.hardware})`, r(150, 500), '', false);
 
   // ---- Contingency
   const sub = items.reduce((s, i) => [s[0] + i.low, s[1] + i.high], [0, 0]);
-  add('Contingency', 'Contingency (10-15%) for surprises behind walls/floors', [sub[0] * 0.10 / k, sub[1] * 0.15 / k]);
+  add('Contingency', 'Contingency (10-15%) for surprises behind walls/floors', [sub[0] * 0.10, sub[1] * 0.15], '', false);
   const total = items.reduce((s, i) => [s[0] + i.low, s[1] + i.high], [0, 0]);
   return { items, low: total[0], high: total[1] };
 }
