@@ -4,7 +4,7 @@
     npm run dev      # http://localhost:5173
 
 - **Existing / Compare / Remodel** buttons (Compare = draggable before/after slider)
-- Remodel options are live dropdowns: shower (tiled in today's 46" opening, or a bigger walk-in that moves walls), storage above the toilet (cabinet or open shelves), wall color, floor, shower tile, tub (freestanding oval, clawfoot, built-in soaker, corner soaker, or no tub with a built-in window bench with drawers), vanity finish, vanity layout (floor-standing: doors + drawer bank, or drawers + center linen tower), hardware
+- Remodel options are live dropdowns, kept to budget materials: shower (one-piece vinyl pan with ceramic-tiled walls and a framed sliding glass door, in today's 46" opening or a bigger walk-in that moves walls; no bench), storage above the toilet (cabinet or open shelves), wall color, floor (vinyl plank/tile or basic porcelain/ceramic), shower tile (ceramic subway or herringbone), tub (freestanding oval, built-in soaker, corner soaker, or no tub with a freestanding bench under the window), vanity (the ARIEL Hamlet 66" white double vanity with quartz top from Lowe's, $1,739), hardware
 - Camera presets along the bottom; the "cutaway" hides walls facing away from you when orbiting outside
 
 ## Editing

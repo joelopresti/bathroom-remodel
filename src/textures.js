@@ -366,3 +366,16 @@ export function abstractArt() {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+/** One-piece vinyl shower pan floor: off-white with a fine raised slip-resistant dot pattern. 1 ft per canvas. */
+export function panTexture() {
+  const [c, ctx] = canvas(256), r = rng(29);
+  ctx.fillStyle = '#f3f1ec'; ctx.fillRect(0, 0, 256, 256);
+  for (let y = 8; y < 256; y += 16) for (let x = (y / 16) % 2 ? 16 : 8; x < 256; x += 16) {
+    ctx.fillStyle = `rgba(0,0,0,${0.05 + r() * 0.03})`;
+    ctx.beginPath(); ctx.arc(x + 0.8, y + 0.8, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.beginPath(); ctx.arc(x - 0.6, y - 0.6, 2.4, 0, Math.PI * 2); ctx.fill();
+  }
+  return finish(c, 1);
+}

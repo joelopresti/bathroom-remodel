@@ -5,7 +5,7 @@
 import { DIM } from './helpers.js';
 import { roomPoly, SHOWER } from './shell.js';
 import { TOILET_X } from './existing.js';
-import { TILES, FLOORS, TUBS, SHOWERS, TOILETS, VANITIES, VANITY_STYLES, ALCOVE, towelWallToiletZ } from './remodel.js';
+import { TUBS, SHOWERS, TOILETS, VANITY_PRICE, ALCOVE, towelWallToiletZ } from './remodel.js';
 
 export const REGIONS = {
   'US national average': 1.0,
@@ -14,35 +14,26 @@ export const REGIONS = {
   'Very high-cost (SF, NYC)': 1.45,
 };
 
-// Tile material $/sq ft (low, high) and a labor premium for patterns/handmade tile.
+// Budget wall tile (ceramic, big-box store) $/sq ft material (low, high) and a labor premium for patterns.
 const TILE_COST = {
-  'White subway': [3, 8, 0],
-  'White vertical stack': [3, 8, 1],
-  'Navy subway': [4, 10, 0],
-  'Black subway, white grout': [4, 10, 0],
-  'Greige stacked': [4, 10, 1],
-  'White herringbone': [5, 12, 5],
-  'Sage herringbone': [6, 14, 5],
-  'Sage zellige': [15, 30, 4],
-  'White zellige': [15, 30, 4],
-  'Blush zellige': [15, 30, 4],
-  'Ocean blue zellige': [15, 30, 4],
-  'Marble hex mosaic': [12, 25, 4],
-  'Carrara marble slab': [25, 60, 8],
-  'Terrazzo': [15, 35, 3],
+  'White subway': [2, 4, 0],
+  'White vertical stack': [2, 4, 1],
+  'Navy subway': [2, 5, 0],
+  'Black subway, white grout': [2, 5, 0],
+  'Greige stacked': [2, 5, 1],
+  'White herringbone': [2, 5, 5],
+  'Sage herringbone': [3, 6, 5],
 };
+// Floor material $/sq ft and installed labor $/sq ft (vinyl floats/glues down; tile needs setting + grout).
 const FLOOR_COST = {
-  'Warm gray porcelain': [4, 10],
-  'Light concrete porcelain': [4, 10],
-  'Natural oak plank': [6, 12],      // engineered or wood-look, rated for baths
-  'Walnut plank': [7, 14],
-  'Marble hex': [12, 28],
-  'Black & white hex': [8, 20],
-  'Light terrazzo': [15, 35],
-  'Charcoal slate': [6, 15],
+  'Gray tile-look vinyl': [2, 4, 3, 6],
+  'Oak-look vinyl plank': [2, 4, 3, 6],
+  'Walnut-look vinyl plank': [2, 4, 3, 6],
+  'Warm gray porcelain': [2, 5, 8, 15],
+  'Light concrete porcelain': [2, 5, 8, 15],
+  'Black & white ceramic hex': [4, 8, 10, 18],
 };
 const TILE_LABOR = [10, 20];   // $/sq ft, standard wall tile set
-const FLOOR_LABOR = [8, 15];   // $/sq ft incl. underlayment
 
 const area = (pts) => Math.abs(pts.reduce((s, [x, z], i) => { const [x2, z2] = pts[(i + 1) % pts.length]; return s + x * z2 - x2 * z; }, 0) / 2);
 const r = (a, b) => [a, b];
@@ -68,10 +59,10 @@ export function estimate(o, region = 'US national average') {
   add('Shower', `Waterproofing + backer board (${wallSqft} sq ft)`, r(wallSqft * 3, wallSqft * 6));
   const [tlo, thi] = tileSqft(TILE_LABOR);
   add('Shower', `Wall tile: ${o.tile} (${wallSqft} sq ft installed)`, r(wallSqft * tlo, wallSqft * thi), tile[2] ? 'includes pattern/handmade labor premium' : '');
-  add('Shower', `Mortar-bed pan + mosaic floor (${panSqft} sq ft), low curb`, r(1500, 3000));
-  add('Shower', 'Tiled bench + niche', r(500, 1400));
-  add('Shower', 'Frameless glass: fixed panel + 24" door', shower === 'walkin' ? r(1800, 4000) : r(1500, 3500));
-  add('Shower', shower === 'walkin' ? 'Valve, rain head, slide-bar handheld (fixtures + plumbing)' : 'Valve, new shower head (same spot), slide-bar handheld', shower === 'walkin' ? r(1100, 3000) : r(800, 2200));
+  add('Shower', shower === 'walkin' ? `One-piece vinyl shower pan, custom size (${panSqft} sq ft), installed` : `One-piece vinyl shower pan (${panSqft} sq ft, 46" x 35" may need a custom size), installed`, shower === 'walkin' ? r(1200, 3000) : r(700, 2000));
+  add('Shower', 'Tiled niche', r(250, 700));
+  add('Shower', 'Framed bypass sliding glass door, installed', shower === 'walkin' ? r(500, 1300) : r(400, 1100));
+  add('Shower', shower === 'walkin' ? 'Valve + trim kit, shower head, slide-bar handheld (new supply location)' : 'Valve + trim kit, new shower head (same spot), slide-bar handheld', shower === 'walkin' ? r(800, 2000) : r(450, 1200));
 
   // ---- Tub area
   const tub = TUBS[o.tub];
@@ -95,13 +86,13 @@ export function estimate(o, region = 'US national average') {
     add('Tub area', `Tile: apron + backsplash (~38 sq ft, ${o.tile})`, splash(38));
     add('Tub area', 'Deck-mount faucet + install/plumbing', r(1100, 3000));
   } else {
-    add('Tub area', 'Built-in window bench, 66" with linen drawers + cushion', r(1800, 4500));
+    add('Tub area', 'Freestanding 48" bench + cushion and baskets (purchased)', r(150, 500));
     add('Tub area', 'Cap tub supply + drain', r(300, 800));
   }
 
   // ---- Toilet
   const toilet = TOILETS[o.toilet];
-  add('Toilet', 'New toilet + install', r(500, 1300));
+  add('Toilet', 'New basic toilet + install', r(350, 800));
   if (toilet === 'towelwall') {
     const run = Math.round(Math.hypot(TOILET_X - 1.0, (DIM.D - 1.0) - towelWallToiletZ(o)));
     add('Toilet', `Move drain + vent ~${run} ft (joist direction matters; slab costs more)`, r(1500 + (run - 4) * 250, 4500 + (run - 4) * 500));
@@ -109,28 +100,24 @@ export function estimate(o, region = 'US national average') {
     add('Toilet', 'Shelf above toilet', r(100, 300));
     add('Toilet', 'Linen chest in the nook', r(300, 1200));
   } else if (toilet === 'shelves') {
-    add('Toilet', 'Open shelves above toilet', r(150, 500));
+    add('Toilet', 'Open shelves above toilet', r(50, 200));
   } else {
-    add('Toilet', 'Storage cabinet above toilet', r(300, 900));
+    add('Toilet', 'Storage cabinet above toilet (off the shelf)', r(120, 400));
   }
   if (toilet === 'towelwall') add('Toilet', 'Remove half wall, patch wall + finish floor where it stood', r(400, 1100));
-  else add('Toilet', 'Half wall: oak cap refresh', r(250, 600));
+  else add('Toilet', 'Half wall: oak cap refresh', r(100, 300));
 
   // ---- Vanity
-  const vdef = VANITIES[o.vanity];
-  const tower = VANITY_STYLES[o.vstyle]?.tower;
-  add('Vanity', `62" floor-standing double vanity (${o.vanity}${vdef?.kind === 'wood' ? ', wood' : ', painted'})`, vdef?.kind === 'wood' ? r(2200, 5500) : r(1500, 4500));
-  if (tower) add('Vanity', 'Center linen tower on counter', r(800, 2000));
-  add('Vanity', 'Quartz/marble top with two undermount sinks', r(1200, 3000));
-  add('Vanity', 'Two deck-mount widespread faucets', r(500, 1600));
-  add('Vanity', 'Install + plumbing hookup', r(400, 900));
-  add('Vanity', `Two ${(o.mirror || 'Round').toLowerCase()} mirrors, framed`, r(300, 900));
-  add('Vanity', 'Two new sconces on the existing boxes (no rewiring)', r(300, 900));
+  add('Vanity', `ARIEL Hamlet 66" white double vanity, quartz top + 2 undermount sinks included (Lowe's)`, r(VANITY_PRICE, VANITY_PRICE), 'quoted price, before tax/delivery');
+  add('Vanity', 'Two budget widespread faucets + drains', r(150, 400));
+  add('Vanity', 'Install + plumbing hookup', r(300, 700));
+  add('Vanity', `Two ${(o.mirror || 'Round').toLowerCase()} mirrors, framed (off the shelf)`, r(100, 300));
+  add('Vanity', 'Two new sconces on the existing boxes (no rewiring)', r(150, 450));
 
   // ---- Floor, walls, electrical, accessories
   const floorSqft = Math.round(area(roomPoly()));
-  const fc = FLOOR_COST[o.floor] || [5, 12];
-  add('Floor & walls', `Floor: ${o.floor} (${floorSqft} sq ft installed)`, r(floorSqft * (fc[0] + FLOOR_LABOR[0]), floorSqft * (fc[1] + FLOOR_LABOR[1])));
+  const fc = FLOOR_COST[o.floor] || [2, 5, 8, 15];
+  add('Floor & walls', `Floor: ${o.floor} (${floorSqft} sq ft installed)`, r(floorSqft * (fc[0] + fc[2]), floorSqft * (fc[1] + fc[3])));
   add('Floor & walls', `Paint walls + ceiling (${o.wall})`, r(500, 1200));
   add('Floor & walls', 'Trim + baseboard', r(300, 800));
   add('Electrical & lighting', 'Recessed lights (5) + dimmer', r(900, 2000));
