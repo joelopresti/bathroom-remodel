@@ -3,7 +3,7 @@ import { DIM, std, box, cyl, sphere, roundedPoly, slab, basin, rectPts, alongEdg
 import * as TX from './textures.js';
 import { toilet, towel } from './fixtures.js';
 import { halfWall, TOILET_X } from './existing.js';
-import { SHOWER, STALL_ALCOVE, XE } from './shell.js';
+import { SHOWER, STALL_ALCOVE } from './shell.js';
 const SHOWER_Z0 = STALL_ALCOVE.z0;
 
 const { W, D, H } = DIM;
@@ -97,12 +97,12 @@ export const SHOWERS = {
 // Today the toilet sits in a ~32" space between the shower glass and the switch-wall corner
 // (code minimum 30"). The only other spot that fits without moving walls is the towel wall
 // (west wall, centered between the tub area and the shower opening): drain moves ~4-6 ft, and the
-// toilet ends up in view of the vanity/doorway; the nook it leaves gets a low linen chest and
+// toilet ends up in view of the vanity/doorway; the nook it leaves stays open and
 // the half wall that screened it comes out.
 export const TOILETS = {
   'Where it is, cabinet above': 'cabinet',
   'Where it is, open shelves above': 'shelves',
-  'Moved to towel wall (drain moves), half wall removed, linen chest in nook': 'towelwall',
+  'Moved to towel wall (drain moves), half wall removed, nook left open': 'towelwall',
 };
 // Where the tub-area footprint ends along the west wall (z), per tub choice.
 const TUB_EDGE_Z = { oval: 3.3, clawfoot: 3.3, builtin: 2.75, corner: 4.9, none: 1.6 };
@@ -205,22 +205,7 @@ export function buildRemodel(root, mats, o) {
     root.add(box(0, 5.0, tz - 1.0, 0.7, 5.1, tz + 1.0, shelfMat));
     root.add(cyl(0.12, 0.3, std('#6c8a70', { roughness: 0.5 }), 0.35, 5.1, tz + 0.5, 12));
     root.add(cyl(0.2, 0.36, std('#e8e1d6', { roughness: 1 }), 0.35, 5.1, tz - 0.4, 16));
-    // the freed nook: a low linen chest on the back wall, held 12" off the shower glass
-    // (x = 0) and tucked short of the switch-wall corner. ~19" wide, 16" deep, 31" tall.
-    const lx0 = 1.0, lx1 = XE - 0.05, ld = 1.33, lt = 2.6, lm = (lx0 + lx1) / 2;
-    root.add(box(lx0 + 0.05, 0, D - ld + 0.1, lx1 - 0.05, 0.25, D, std('#2a2826', { roughness: 0.9 }))); // toe kick
-    root.add(box(lx0, 0.25, D - ld + 0.04, lx1, lt - 0.06, D, cabMat));
-    root.add(box(lx0 - 0.03, lt - 0.06, D - ld - 0.03, lx1 + 0.03, lt, D, cabMat)); // top
-    const dh = (lt - 0.06 - 0.25) / 3;
-    for (let k = 0; k < 3; k++) {
-      const y0 = 0.25 + k * dh, y1 = y0 + dh;
-      root.add(box(lx0 + 0.02, y0 + 0.02, D - ld, lx1 - 0.02, y1 - 0.02, D - ld + 0.04, cabMat));
-      root.add(box(lm - 0.22, y1 - 0.25, D - ld - 0.07, lm + 0.22, y1 - 0.2, D - ld, hw));
-    }
-    // folded towels + a small plant on top
-    for (const [y, c] of [[lt, '#e8e1d6'], [lt + 0.16, '#9fb0a0'], [lt + 0.32, '#e8e1d6']]) root.add(box(lx0 + 0.15, y, D - 1.0, lx0 + 0.95, y + 0.15, D - 0.3, std(c, { roughness: 1 })));
-    root.add(cyl(0.16, 0.3, std('#d8d1c4', { roughness: 0.8 }), lx1 - 0.35, lt, D - 0.6, 18));
-    root.add(sphere(0.25, std('#4f7a4a', { roughness: 0.7 }), lx1 - 0.35, lt + 0.5, D - 0.6, 1, 0.9, 1));
+    // the freed nook by the shower is left open (no storage piece)
   } else root.add(toilet(TOILET_X, D, { modern: true }));
   if (toiletAt === 'shelves') {
     const shelfMat = vdef.kind === 'wood' ? cabMat : std('#9b7a52', { roughness: 0.45 });

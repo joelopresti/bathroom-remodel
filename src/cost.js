@@ -98,7 +98,6 @@ export function estimate(o, region = 'US national average') {
     add('Toilet', `Move drain + vent ~${run} ft (joist direction matters; slab costs more)`, r(1500 + (run - 4) * 250, 4500 + (run - 4) * 500));
     add('Toilet', 'New supply line + relocate floor register', r(400, 1000));
     add('Toilet', 'Shelf above toilet', r(100, 300));
-    add('Toilet', 'Linen chest in the nook', r(300, 1200));
   } else if (toilet === 'shelves') {
     add('Toilet', 'Open shelves above toilet', r(50, 200));
   } else {
