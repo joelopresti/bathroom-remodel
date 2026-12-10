@@ -74,11 +74,22 @@ function fillSelect(id, obj, key) {
   sel.addEventListener('change', () => { state.opts[key] = sel.value; syncLayout(); rebuildRemodel(); renderCost(); });
 }
 // v2 fixes where the shower, toilet and tub area go, so those choices are greyed out under it
+// and show what v2 does instead of the v1 choice they keep underneath
+const V2_LABELS = {
+  'o-shower': ['shower', 'New 60x36 along the closet wall'],
+  'o-toilet': ['toilet', "In today's shower recess"],
+  'o-tub': ['tub', 'No tub, no bench (corner left open)'],
+};
 function syncLayout() {
   const v2 = isV2(state.opts);
-  for (const id of ['o-shower', 'o-toilet', 'o-tub']) {
+  for (const [id, [key, text]] of Object.entries(V2_LABELS)) {
     const el = document.getElementById(id);
     el.disabled = v2; el.title = v2 ? 'Set by the v2 layout' : '';
+    el.querySelector('option[data-v2]')?.remove();
+    if (v2) {
+      const opt = new Option(text, ''); opt.dataset.v2 = '';
+      el.add(opt); el.value = '';
+    } else el.value = state.opts[key];
   }
 }
 { // collapse / expand the finishes panel so it never has to cover the room
