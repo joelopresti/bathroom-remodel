@@ -227,7 +227,6 @@ function estimateV2(o, add, items, { tile, tileSqft, H }) {
   add('Vanity (west wall)', 'Two new sconces', r(150, 450), 'not locally sourced');
 
   // ---- Old tub corner
-  add('Window corner', 'Freestanding 48" bench + cushion and baskets (purchased)', r(150, 500), '', false);
   add('Window corner', 'Cap tub supply lines (drain reused for the vanity)', r(200, 450), 'plumber visit; Richmond plumbers $75-150/hr + dispatch');
 
   // floor now runs into the old shower recess too

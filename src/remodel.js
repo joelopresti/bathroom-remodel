@@ -23,7 +23,7 @@ export const isV2 = (o) => LAYOUTS[o.layout] === 'v2';
 // v2's new shower: 36" deep off the closet (east) wall, 60" along it from the window wall.
 // A new 4" partition closes the gap between its south end and the short square wall.
 export const V2_SHOWER = { x0: W - 3, x1: W, z0: 0, z1: 5, wall: 4 / 12 };
-// v2's vanity on the west wall (z range), clear of the window bench and the toilet recess.
+// v2's vanity on the west wall (z range), clear of the window and the toilet recess.
 export const V2_VANITY = { z0: 1.0, z1: 6.5 };
 
 export const WALLS = {
@@ -134,7 +134,7 @@ export const HARDWARE = {
 };
 
 export const REMODEL_DEFAULTS = {
-  layout: Object.keys(LAYOUTS)[0],
+  layout: Object.keys(LAYOUTS)[1], // v2, the contractor's swap
   wall: 'Warm white', floor: 'Gray tile-look vinyl', tile: 'White subway', vanity: Object.keys(VANITIES)[0],
   vstyle: 'Doors + center drawer bank', tub: 'No tub: freestanding bench under the window', hardware: 'Polished chrome',
   shower: 'Tiled, in today\'s 46" opening', toilet: 'Moved to towel wall (drain moves), half wall removed, nook left open', mirror: 'Round',
@@ -168,8 +168,8 @@ export function buildRemodel(root, mats, o) {
 
   const v2 = isV2(o);
   // ---------------- Tub area (under the window, NW corner) ----------------
-  // v2: no tub; the bench slides east so the vanity can start near the window corner
-  buildTub(root, v2 ? 'none' : TUBS[o.tub], { hw, acrylic, white, mkTile, tileWorld, cabMat, lights, benchX: v2 ? 2.1 : 0.65 });
+  // v2: no tub and no bench; the window corner is left open
+  if (!v2) buildTub(root, TUBS[o.tub], { hw, acrylic, white, mkTile, tileWorld, cabMat, lights });
 
   // ---------------- Shower ----------------
   if (v2) buildV2Shower(root, { hw, mkTile, wallMat, lights });
@@ -443,7 +443,7 @@ export function buildRemodel(root, mats, o) {
  * Tub area under the window (NW corner, x 0..5.4, z 0..~4.9).
  * kind: 'oval' | 'clawfoot' | 'builtin' | 'corner' | 'none'
  */
-function buildTub(root, kind, { hw, acrylic, white, mkTile, cabMat, benchX = 0.65 }) {
+function buildTub(root, kind, { hw, acrylic, white, mkTile, cabMat }) {
   const quartz = std('#f4f2ee', { roughness: 0.25 });
   const tilePlane = (w, h, mat = mkTile(w, h)) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.receiveShadow = true; return m; };
   // tiled backsplash on the north (window) and west walls, stopping under the window apron
@@ -545,9 +545,8 @@ function buildTub(root, kind, { hw, acrylic, white, mkTile, cabMat, benchX = 0.6
   }
 
   // 'none': a freestanding 48" bench under the window (bought, not built in): centered on the
-  // window, ~2" off the wall and clear of the vanity (v2 slides it east, past the west-wall vanity).
-  // Legs, a lower shelf with two baskets, cushion.
-  const bx0 = benchX, bx1 = benchX + 4, bz0 = 0.15, bz1 = 1.4, bh = 1.5, lg = 0.12;
+  // window, ~2" off the wall and clear of the vanity. Legs, a lower shelf with two baskets, cushion.
+  const bx0 = 0.65, bx1 = 4.65, bz0 = 0.15, bz1 = 1.4, bh = 1.5, lg = 0.12;
   for (const x of [bx0, bx1 - lg]) for (const z of [bz0, bz1 - lg]) root.add(box(x, 0, z, x + lg, bh - 0.1, z + lg, cabMat));
   root.add(box(bx0 - 0.03, bh - 0.12, bz0 - 0.03, bx1 + 0.03, bh, bz1 + 0.03, cabMat));        // seat top
   root.add(box(bx0 + lg, bh - 0.3, bz0, bx1 - lg, bh - 0.12, bz0 + 0.06, cabMat));             // aprons
