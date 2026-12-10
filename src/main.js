@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { DIM } from './helpers.js';
 import { makeEnvironment, buildScene, disposeScene } from './scenes.js';
-import { estimate, REGIONS } from './cost.js';
-import { WALLS, FLOORS, TILES, VANITIES, VANITY_STYLES, TUBS, SHOWERS, TOILETS, HARDWARE, MIRRORS, REMODEL_DEFAULTS } from './remodel.js';
+import { LAYOUTS, isV2, WALLS, FLOORS, TILES, VANITIES, VANITY_STYLES, TUBS, SHOWERS, TOILETS, HARDWARE, MIRRORS, REMODEL_DEFAULTS } from './remodel.js';
 
 const { W, D } = DIM;
 const params = new URLSearchParams(location.search);
@@ -37,9 +36,17 @@ const VIEWS = {
   'Plan':        { pos: [5.5, 22, 5.77],  target: [5.5, 0, 5.75] },
   'Dollhouse':   { pos: [21, 17, 24],     target: [5.5, 2, 5.8] },
 };
+// v2 moves the vanity, shower and toilet, so those presets look somewhere else (remodel only)
+const VIEWS_V2 = {
+  'Corridor':    { pos: [7.4, 5.4, 7.0],  target: [1.5, 3.4, 2.6] },
+  'Vanity':      { pos: [6.6, 5.2, 3.8],  target: [0.3, 3.6, 3.8] },
+  'Tub & window': { pos: [5.6, 5.2, 7.4], target: [3.6, 3.0, 0.5] },
+  'Shower':      { pos: [3.4, 5.2, 6.8],  target: [9.8, 3.4, 2.4] },
+  'Toilet nook': { pos: [5.0, 5.0, 6.4],  target: [-1.5, 3.0, 9.8] },
+};
 let tween = null;
 function goTo(name, instant = false) {
-  const v = VIEWS[name];
+  const v = (state.mode !== 'existing' && isV2(state.opts) && VIEWS_V2[name]) || VIEWS[name];
   document.querySelectorAll('#views button').forEach((b) => b.classList.toggle('on', b.textContent === name));
   const p = new THREE.Vector3(...v.pos), t = new THREE.Vector3(...v.target);
   if (instant) { camera.position.copy(p); controls.target.copy(t); controls.update(); return; }
@@ -53,6 +60,7 @@ const state = {
   opts: { ...REMODEL_DEFAULTS },
 };
 for (const k of Object.keys(REMODEL_DEFAULTS)) if (params.get(k)) state.opts[k] = params.get(k);
+if (!VANITIES[state.opts.vanity]) state.opts.vanity = REMODEL_DEFAULTS.vanity; // old links named the vanity with its price
 
 let existing = null, remodel = null;
 function ensureExisting() { if (!existing) existing = buildScene('existing', {}); }
@@ -63,7 +71,15 @@ function fillSelect(id, obj, key) {
   const sel = document.getElementById(id);
   for (const k of Object.keys(obj)) sel.add(new Option(k, k));
   sel.value = state.opts[key];
-  sel.addEventListener('change', () => { state.opts[key] = sel.value; rebuildRemodel(); renderCost(); });
+  sel.addEventListener('change', () => { state.opts[key] = sel.value; syncLayout(); rebuildRemodel(); renderCost(); });
+}
+// v2 fixes where the shower, toilet and tub area go, so those choices are greyed out under it
+function syncLayout() {
+  const v2 = isV2(state.opts);
+  for (const id of ['o-shower', 'o-toilet', 'o-tub']) {
+    const el = document.getElementById(id);
+    el.disabled = v2; el.title = v2 ? 'Set by the v2 layout' : '';
+  }
 }
 { // collapse / expand the finishes panel so it never has to cover the room
   const opts = document.getElementById('opts'), tgl = document.getElementById('optsToggle');
@@ -72,6 +88,7 @@ function fillSelect(id, obj, key) {
     tgl.textContent = c ? 'Show' : 'Hide'; tgl.setAttribute('aria-expanded', String(!c));
   });
 }
+fillSelect('o-layout', LAYOUTS, 'layout');
 fillSelect('o-wall', WALLS, 'wall');
 fillSelect('o-floor', FLOORS, 'floor');
 fillSelect('o-tile', TILES, 'tile');
@@ -82,30 +99,17 @@ fillSelect('o-tub', TUBS, 'tub');
 fillSelect('o-shower', SHOWERS, 'shower');
 fillSelect('o-toilet', TOILETS, 'toilet');
 fillSelect('o-hardware', HARDWARE, 'hardware');
+syncLayout();
 
-// ---------- Cost estimate ----------
-const money = (v) => '$' + (Math.round(v / 50) * 50).toLocaleString('en-US');
-let region = params.get('region') && REGIONS[params.get('region')] ? params.get('region') : Object.keys(REGIONS)[0];
-const regionSel = document.getElementById('o-region');
-for (const k of Object.keys(REGIONS)) regionSel.add(new Option(k, k));
-regionSel.value = region;
-regionSel.addEventListener('change', () => { region = regionSel.value; renderCost(); });
-function renderCost() {
-  const est = estimate(state.opts, region);
-  document.getElementById('costTotal').textContent = `${money(est.low)} – ${money(est.high)}`;
-  const groups = {};
-  for (const it of est.items) (groups[it.group] ||= []).push(it);
-  const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  document.getElementById('costItems').innerHTML = Object.entries(groups).map(([g, its]) => {
-    const lo = its.reduce((a, i) => a + i.low, 0), hi = its.reduce((a, i) => a + i.high, 0);
-    return `<h3><span>${esc(g)}</span><span>${money(lo)} – ${money(hi)}</span></h3><table>` +
-      its.map((i) => `<tr><td>${esc(i.item)}${i.note ? `<small>${esc(i.note)}</small>` : ''}</td><td class="n">${money(i.low)} – ${money(i.high)}</td></tr>`).join('') + '</table>';
-  }).join('');
+// ---------- Cost estimate (dev only) ----------
+// Pricing stays out of the production (GitHub Pages) build: the cost panel and its numbers load
+// only under `npm run dev`, and Vite drops this import from the build.
+let renderCost = () => {};
+if (import.meta.env.DEV) {
+  import('./costPanel.js').then((m) => { renderCost = m.initCostPanel(state, params); });
+} else {
+  document.getElementById('costBtn').remove();
 }
-const costEl = document.getElementById('cost'), costBtn = document.getElementById('costBtn');
-costBtn.onclick = () => { costEl.classList.toggle('show'); costBtn.classList.toggle('on', costEl.classList.contains('show')); };
-if (params.has('cost')) { costEl.classList.add('show'); costBtn.classList.add('on'); }
-renderCost();
 
 const viewsEl = document.getElementById('views');
 for (const name of Object.keys(VIEWS)) {

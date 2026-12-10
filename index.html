@@ -29,6 +29,7 @@
     #opts.collapsed .body { display: none; }
     #opts.collapsed h2 { margin: 0; }
     label { display: block; margin: 8px 0 2px; color: var(--muted); font-size: 12px; }
+    select:disabled { opacity: .4; }
     select { width: 100%; background: #23262c; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; font: inherit; }
     #note { left: 14px; bottom: 14px; max-width: 250px; font-size: 12px; color: var(--muted); padding: 8px 10px; }
     #divider { position: fixed; top: 0; bottom: 0; width: 0; display: none; z-index: 5; }
@@ -71,6 +72,7 @@
   <div id="opts" class="panel">
     <h2>Remodel finishes <button id="optsToggle" aria-expanded="true">Hide</button></h2>
     <div class="body">
+    <label>Layout</label><select id="o-layout"></select>
     <label>Wall color</label><select id="o-wall"></select>
     <label>Floor</label><select id="o-floor"></select>
     <label>Shower tile</label><select id="o-tile"></select>
@@ -84,14 +86,7 @@
     </div>
   </div>
 
-  <div id="cost" class="panel">
-    <h2>Estimated remodel cost</h2>
-    <div class="total" id="costTotal"></div>
-    <div class="sub">For the options selected in Remodel finishes</div>
-    <label>Pricing</label><select id="o-region"></select>
-    <div id="costItems"></div>
-    <div class="fine">Richmond / Chesterfield prices, sourced Dec 2026 from local installers, cost guides and Home Depot listings (sources in <code>src/cost.js</code>). Planning ranges only: get 2-3 local itemized quotes.</div>
-  </div>
+  <div id="cost" class="panel"></div><!-- filled by src/costPanel.js in dev only -->
 
   <div id="views" class="panel"></div>
   <div id="note" class="panel">Dimensions are estimated from photos. Adjust <code>DIM</code> in <code>src/helpers.js</code>.</div>

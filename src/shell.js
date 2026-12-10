@@ -37,7 +37,8 @@ function edgeFrame(p, q) {
 
 /**
  * Builds walls, floor, ceiling, trim, window, doors, and the bedroom backdrop.
- * o: { style, wallMat, floorMat, trimMat, hardwareMat, alcove }
+ * o: { style, wallMat, floorMat, trimMat, hardwareMat, alcove, angled, closetClosed }
+ * closetClosed: the closet's bathroom door is walled over (v2: the closet opens from the bedroom).
  */
 export function buildShell(root, o) {
   const remodel = o.style === 'remodel';
@@ -51,7 +52,7 @@ export function buildShell(root, o) {
   // [p, q, holes(local x), baseboard range [a,b] | null, name, yBottom]
   const edges = [
     [[-T, 0], [W + T, 0], [{ x0: WINDOW.x0 + T, x1: WINDOW.x1 + T, y0: WINDOW.y0, y1: WINDOW.y1 }], [T, W + T], 'N'],
-    [[W, 0], [W, EZ], [{ x0: CLOSET.x0, x1: CLOSET.x1, y0: 0, y1: CLOSET.h }], [0, EZ], 'E'],
+    [[W, 0], [W, EZ], o.closetClosed ? [] : [{ x0: CLOSET.x0, x1: CLOSET.x1, y0: 0, y1: CLOSET.h }], [0, EZ], 'E'],
     [[W + T, EZ], [XA, EZ], [], [T, W + T - XA], 'S1'],
     [[XA, EZ], [XN, EZ + CUT], [{ x0: ENTRY.x0, x1: ENTRY.x1, y0: 0, y1: ENTRY.h }], [0, DIAG_LEN], 'DIAG'],
     [[XN, EZ + CUT], [XE, D], [], [0, 27 / 12], 'E2'],
@@ -101,11 +102,13 @@ export function buildShell(root, o) {
 
   // ---- Window, doors ----
   buildWindow(root, o);
-  const closet = edgeFrame([W, 0], [W, EZ]);
-  buildDoorCasing(closet.g, CLOSET, trim);
-  buildClosetDoor(closet.g, o);
-  root.add(closet.g);
-  out.walls.push({ mesh: closet.g, outward: closet.outward, origin: closet.origin, name: 'closet-door' });
+  if (!o.closetClosed) {
+    const closet = edgeFrame([W, 0], [W, EZ]);
+    buildDoorCasing(closet.g, CLOSET, trim);
+    buildClosetDoor(closet.g, o);
+    root.add(closet.g);
+    out.walls.push({ mesh: closet.g, outward: closet.outward, origin: closet.origin, name: 'closet-door' });
+  }
   const diag = edgeFrame([XA, EZ], [XN, EZ + CUT]);
   buildDoorCasing(diag.g, ENTRY, trim);
   buildEntryDoor(diag.g, o);

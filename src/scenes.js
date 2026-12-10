@@ -4,7 +4,7 @@ import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLigh
 import { DIM, std } from './helpers.js';
 import { WINDOW, buildShell } from './shell.js';
 import { existingMaterials, buildExisting } from './existing.js';
-import { remodelMaterials, floorMaterial, buildRemodel, ALCOVE as AL_R, SHOWERS } from './remodel.js';
+import { remodelMaterials, floorMaterial, buildRemodel, ALCOVE as AL_R, SHOWERS, isV2 } from './remodel.js';
 import { vinyl } from './textures.js';
 import { fit } from './textures.js';
 
@@ -34,7 +34,9 @@ export function buildScene(kind, opts) {
     mats = remodelMaterials(opts);
     floorMat = floorMaterial(opts);
   }
-  const shell = buildShell(root, { style: kind, wallMat: mats.wallMat, trimMat: mats.trimMat, floorMat, hardwareMat: mats.hardwareMat, alcove: AL_R, angled: kind === 'existing' || SHOWERS[opts.shower] === 'today' });
+  const v2 = kind === 'remodel' && isV2(opts); // v2 keeps today's recess (for the toilet) and closes the closet door
+  const shell = buildShell(root, { style: kind, wallMat: mats.wallMat, trimMat: mats.trimMat, floorMat, hardwareMat: mats.hardwareMat, alcove: AL_R,
+    angled: kind === 'existing' || v2 || SHOWERS[opts.shower] === 'today', closetClosed: v2 });
   built = kind === 'existing' ? buildExisting(root, mats) : buildRemodel(root, mats, opts);
 
   scene.add(new THREE.HemisphereLight('#f4f1ff', '#7a6c5e', 0.35));

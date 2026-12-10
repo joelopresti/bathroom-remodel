@@ -10,6 +10,22 @@ const { W, D, H } = DIM;
 
 export const ALCOVE = { depth: 3.5, z0: 7.2 };
 
+// Floor plan. v1: our plan (shower stays in its recess, vanity on the window wall).
+// v2: the contractor's swap (Dec 2026): toilet into today's 46" shower recess, vanity on the
+// west (towel) wall, a new 60x36 shower along the closet wall in the NE corner. The closet's
+// bathroom door is closed off and the closet gets a new door from the bedroom side.
+// v2 fixes the shower, toilet and tub-area choices, so those options don't apply to it.
+export const LAYOUTS = {
+  'v1: shower stays, vanity on window wall': 'v1',
+  'v2: contractor swap (toilet in shower recess, new shower by closet)': 'v2',
+};
+export const isV2 = (o) => LAYOUTS[o.layout] === 'v2';
+// v2's new shower: 36" deep off the closet (east) wall, 60" along it from the window wall.
+// A new 4" partition closes the gap between its south end and the short square wall.
+export const V2_SHOWER = { x0: W - 3, x1: W, z0: 0, z1: 5, wall: 4 / 12 };
+// v2's vanity on the west wall (z range), clear of the window bench and the toilet recess.
+export const V2_VANITY = { z0: 1.0, z1: 6.5 };
+
 export const WALLS = {
   'Warm white': '#ece7dc',
   'Soft white': '#f3f1ec',
@@ -48,7 +64,7 @@ export const TILES = {
 // the listing.
 export const VANITY_PRICE = 1739;
 export const VANITIES = {
-  'ARIEL Hamlet 66", white, quartz top ($1,739)': { color: '#f4f3ef' },
+  'ARIEL Hamlet 66", white, quartz top': { color: '#f4f3ef' }, // $1,739: the price lives in cost.js only
 };
 export const VANITY_STYLES = {
   'Doors + center drawer bank': { tower: false },
@@ -118,6 +134,7 @@ export const HARDWARE = {
 };
 
 export const REMODEL_DEFAULTS = {
+  layout: Object.keys(LAYOUTS)[0],
   wall: 'Warm white', floor: 'Gray tile-look vinyl', tile: 'White subway', vanity: Object.keys(VANITIES)[0],
   vstyle: 'Doors + center drawer bank', tub: 'No tub: freestanding bench under the window', hardware: 'Polished chrome',
   shower: 'Tiled, in today\'s 46" opening', toilet: 'Moved to towel wall (drain moves), half wall removed, nook left open', mirror: 'Round',
@@ -149,11 +166,14 @@ export function buildRemodel(root, mats, o) {
   const woodMat = (w, h) => std('#ffffff', { map: TX.fit(TX.walnut(vdef.base), w, h), roughness: 0.5 });
   const cabMat = vdef.kind === 'wood' ? woodMat(2.5, 1.5) : std(vdef.color, { roughness: 0.5 });
 
+  const v2 = isV2(o);
   // ---------------- Tub area (under the window, NW corner) ----------------
-  buildTub(root, TUBS[o.tub], { hw, acrylic, white, mkTile, tileWorld, cabMat, lights });
+  // v2: no tub; the bench slides east so the vanity can start near the window corner
+  buildTub(root, v2 ? 'none' : TUBS[o.tub], { hw, acrylic, white, mkTile, tileWorld, cabMat, lights, benchX: v2 ? 2.1 : 0.65 });
 
   // ---------------- Shower ----------------
-  if (SHOWERS[o.shower] === 'today') buildTodayShower(root, { hw, mkTile, tileWorld, lights });
+  if (v2) buildV2Shower(root, { hw, mkTile, wallMat, lights });
+  else if (SHOWERS[o.shower] === 'today') buildTodayShower(root, { hw, mkTile, tileWorld, lights });
   else {
   // Straight walk-in (SW corner, full-height tile): needs the corner squared off
   const sz0 = ALCOVE.z0, sz1 = D, sxd = ALCOVE.depth, top = H;
@@ -192,8 +212,9 @@ export function buildRemodel(root, mats, o) {
   }
 
   // ---------------- Toilet + half wall (half wall refreshed with an oak cap) ----------------
-  const toiletAt = TOILETS[o.toilet];
-  if (toiletAt === 'towelwall') {
+  const toiletAt = v2 ? 'recess' : TOILETS[o.toilet];
+  if (toiletAt === 'recess') buildV2ToiletRecess(root, { o, hw, cabMat, vdef });
+  else if (toiletAt === 'towelwall') {
     // toilet on the west wall, facing east, halfway between the tub area and the shower opening
     const tz = towelWallToiletZ(o);
     const t = toilet(0, 0, { modern: true });
@@ -207,6 +228,13 @@ export function buildRemodel(root, mats, o) {
     root.add(cyl(0.2, 0.36, std('#e8e1d6', { roughness: 1 }), 0.35, 5.1, tz - 0.4, 16));
     // the freed nook by the shower is left open (no storage piece)
   } else root.add(toilet(TOILET_X, D, { modern: true }));
+  if (toiletAt === 'recess') {
+    // today's toilet spot (between the recess and the switch wall) opens up: towel bar on the back wall
+    for (const x of [0.45, 2.25]) root.add(box(x, 4.55, D - 0.2, x + 0.06, 4.65, D, hw));
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.86, 10), hw);
+    bar.rotation.z = Math.PI / 2; bar.position.set(1.38, 4.6, D - 0.18); root.add(bar);
+    root.add(box(0.7, 2.85, D - 0.2, 2.05, 4.66, D - 0.12, std('#ffffff', { map: TX.fit(TX.fabric('#e8e1d6'), 1.35, 1.8), roughness: 1 })));
+  }
   if (toiletAt === 'shelves') {
     const shelfMat = vdef.kind === 'wood' ? cabMat : std('#9b7a52', { roughness: 0.45 });
     for (const y of [4.9, 5.7, 6.5]) root.add(box(TOILET_X - 1.0, y, D - 0.75, TOILET_X + 1.0, y + 0.1, D, shelfMat));
@@ -224,7 +252,7 @@ export function buildRemodel(root, mats, o) {
     }
   }
   // the half wall only screens the toilet in today's spot; when the toilet moves it comes out
-  if (toiletAt !== 'towelwall') {
+  if (toiletAt !== 'towelwall' && toiletAt !== 'recess') {
     const pony = halfWall(wallMat, trimMat, { cap: std('#9b7a52', { roughness: 0.45 }), base: 0.5 });
     root.add(pony.group);
     pony.group.add(cyl(0.12, 0.26, std('#f2efe8', { roughness: 0.8 }), pony.len - 0.4, pony.topY, pony.thick / 2, 20));
@@ -234,34 +262,38 @@ export function buildRemodel(root, mats, o) {
   // ---------------- Floor-standing double vanity (full storage to the floor) ----------------
   // 66" (5.5 ft): 4" longer than today's 62" run. Ends ~0.6" off the east wall; the tub area
   // gives up the rest (it now ends at x = 5.4).
+  // Built against the window wall (wall at z = 0, room at +z); v2 turns the group onto the west
+  // wall, facing east, between V2_VANITY.z0 and z1.
+  const vg = new THREE.Group(), vlights = [];
+  root.add(vg);
   const vx0 = 5.45, vx1 = 10.95, vd = 1.75, vy1 = 2.85, kick = 0.33;
   const tower = VANITY_STYLES[o.vstyle].tower;
   const shadowMat = std('#2a2826', { roughness: 0.9 });
-  root.add(box(vx0 + 0.05, 0, 0, vx1 - 0.05, kick, vd - 0.25, shadowMat));        // recessed toe kick
-  root.add(box(vx0, kick, 0, vx1, vy1 - 0.5, vd - 0.06, cabMat));                  // carcass
+  vg.add(box(vx0 + 0.05, 0, 0, vx1 - 0.05, kick, vd - 0.25, shadowMat));        // recessed toe kick
+  vg.add(box(vx0, kick, 0, vx1, vy1 - 0.5, vd - 0.06, cabMat));                  // carcass
   { // carcass top band with openings for the undermount bowls
     const band = new THREE.Shape(rectPts(vx0, 0, vx1, vd - 0.06).map(([x, z]) => new THREE.Vector2(x, z)));
     const cw = (vx1 - vx0 - (VANITY_STYLES[o.vstyle].tower ? 1.0 : 1.5)) / 2;
     for (const sx of [vx0 + cw / 2, vx1 - cw / 2]) band.holes.push(new THREE.Path(rectPts(sx - 0.9, 0.4, sx + 0.9, 1.4).map(([x, z]) => new THREE.Vector2(x, z))));
-    root.add(slab(band, vy1 - 0.5, vy1, cabMat));
+    vg.add(slab(band, vy1 - 0.5, vy1, cabMat));
   }
   const front = (a, b, y0, y1, kind) => {
-    root.add(box(a + 0.025, y0 + 0.025, vd - 0.06, b - 0.025, y1 - 0.025, vd, cabMat));
+    vg.add(box(a + 0.025, y0 + 0.025, vd - 0.06, b - 0.025, y1 - 0.025, vd, cabMat));
     // shaker frame on painted fronts; flat slab on wood
     if (vdef.kind !== 'wood' && y1 - y0 > 0.5) {
       const r = 0.12, fz = vd, fz1 = vd + 0.025;
-      root.add(box(a + 0.025, y0 + 0.025, fz, a + 0.025 + r, y1 - 0.025, fz1, cabMat));
-      root.add(box(b - 0.025 - r, y0 + 0.025, fz, b - 0.025, y1 - 0.025, fz1, cabMat));
-      root.add(box(a + 0.025, y0 + 0.025, fz, b - 0.025, y0 + 0.025 + r, fz1, cabMat));
-      root.add(box(a + 0.025, y1 - 0.025 - r, fz, b - 0.025, y1 - 0.025, fz1, cabMat));
+      vg.add(box(a + 0.025, y0 + 0.025, fz, a + 0.025 + r, y1 - 0.025, fz1, cabMat));
+      vg.add(box(b - 0.025 - r, y0 + 0.025, fz, b - 0.025, y1 - 0.025, fz1, cabMat));
+      vg.add(box(a + 0.025, y0 + 0.025, fz, b - 0.025, y0 + 0.025 + r, fz1, cabMat));
+      vg.add(box(a + 0.025, y1 - 0.025 - r, fz, b - 0.025, y1 - 0.025, fz1, cabMat));
     }
     const pz = vd + 0.03;
     if (kind === 'drawer') {
       const cx = (a + b) / 2, pw = Math.min(0.5, (b - a) * 0.3), py = y1 - Math.min(0.22, (y1 - y0) / 2);
-      root.add(box(cx - pw, py - 0.025, pz, cx + pw, py + 0.025, pz + 0.07, hw));
+      vg.add(box(cx - pw, py - 0.025, pz, cx + pw, py + 0.025, pz + 0.07, hw));
     } else {
       const px = kind === 'doorL' ? b - 0.15 : a + 0.12;
-      root.add(box(px, vy1 - 0.85, pz, px + 0.04, vy1 - 0.25, pz + 0.07, hw));
+      vg.add(box(px, vy1 - 0.85, pz, px + 0.04, vy1 - 0.25, pz + 0.07, hw));
     }
   };
   // layout: [sink cabinet | center bank | sink cabinet]
@@ -286,21 +318,21 @@ export function buildRemodel(root, mats, o) {
   const sinkHalf = [0.85, 0.48];
   for (const sx of sinkCenters) topShape.holes.push(new THREE.Path(roundedPoly(rectPts(sx - sinkHalf[0], 0.45, sx + sinkHalf[0], 1.35), 0.12).getPoints(12)));
   const topMat = std('#f7f7f4', { roughness: 0.3 }); // Pure White quartz (solid, no veining)
-  root.add(slab(topShape, vy1, vy1 + 0.14, topMat));
-  root.add(box(vx0 - 0.04, vy1 + 0.14, 0, vx1 + 0.04, vy1 + 0.5, 0.05, topMat)); // backsplash
+  vg.add(slab(topShape, vy1, vy1 + 0.14, topMat));
+  vg.add(box(vx0 - 0.04, vy1 + 0.14, 0, vx1 + 0.04, vy1 + 0.5, 0.05, topMat)); // backsplash
   for (const sx of sinkCenters) {
-    root.add(basin(roundedPoly(rectPts(sx - sinkHalf[0], 0.45, sx + sinkHalf[0], 1.35), 0.12), vy1 - 0.45, vy1 + 0.13, std('#f6f6f4', { roughness: 0.15, side: THREE.DoubleSide })));
-    root.add(cyl(0.08, 0.02, hw, sx, vy1 - 0.44, 0.9, 16));
+    vg.add(basin(roundedPoly(rectPts(sx - sinkHalf[0], 0.45, sx + sinkHalf[0], 1.35), 0.12), vy1 - 0.45, vy1 + 0.13, std('#f6f6f4', { roughness: 0.15, side: THREE.DoubleSide })));
+    vg.add(cyl(0.08, 0.02, hw, sx, vy1 - 0.44, 0.9, 16));
     // deck-mount widespread faucet behind the bowl: arched spout + two lever handles
     const fy = vy1 + 0.14, fz = 0.27;
-    root.add(cyl(0.07, 0.04, hw, sx, fy, fz, 20));
-    root.add(cyl(0.045, 0.7, hw, sx, fy, fz, 14));
+    vg.add(cyl(0.07, 0.04, hw, sx, fy, fz, 20));
+    vg.add(cyl(0.045, 0.7, hw, sx, fy, fz, 14));
     const arc = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 10, 20, Math.PI), hw);
-    arc.rotation.y = -Math.PI / 2; arc.position.set(sx, fy + 0.7, fz + 0.2); root.add(arc);
-    root.add(cyl(0.03, 0.08, hw, sx, fy + 0.62, fz + 0.4, 12));
+    arc.rotation.y = -Math.PI / 2; arc.position.set(sx, fy + 0.7, fz + 0.2); vg.add(arc);
+    vg.add(cyl(0.03, 0.08, hw, sx, fy + 0.62, fz + 0.4, 12));
     for (const d of [-0.4, 0.4]) {
-      root.add(cyl(0.05, 0.2, hw, sx + d, fy, fz, 14));
-      root.add(box(sx + d - 0.02, fy + 0.18, fz - 0.02, sx + d + 0.02, fy + 0.22, fz + 0.22, hw));
+      vg.add(cyl(0.05, 0.2, hw, sx + d, fy, fz, 14));
+      vg.add(box(sx + d - 0.02, fy + 0.18, fz - 0.02, sx + d + 0.02, fy + 0.22, fz + 0.22, hw));
     }
   }
   // mirrors (chosen shape, thin frame) + backlit glow; bottom held just above the backsplash
@@ -310,49 +342,56 @@ export function buildRemodel(root, mats, o) {
   const haloMat = new THREE.MeshBasicMaterial({ color: '#ffe3b0', transparent: true, opacity: 0.55, toneMapped: false });
   for (const sx of sinkCenters) {
     const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(mirrorPts(mdef))), mir);
-    m.position.set(sx, my, 0.06); root.add(m);
+    m.position.set(sx, my, 0.06); vg.add(m);
     const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(ringShape(mdef, -0.01, 0.05), { depth: 0.05, bevelEnabled: false }), hw);
-    frame.position.set(sx, my, 0.03); root.add(frame);
+    frame.position.set(sx, my, 0.03); vg.add(frame);
     const halo = new THREE.Mesh(new THREE.ShapeGeometry(ringShape(mdef, 0.07, 0.17)), haloMat);
-    halo.position.set(sx, my, 0.02); root.add(halo);
+    halo.position.set(sx, my, 0.02); vg.add(halo);
   }
   const mx = (sinkCenters[0] + sinkCenters[1]) / 2, ctop = vy1 + 0.14;
   if (tower) {
     // linen tower sitting on the counter between the mirrors: two doors + open cubby at the bottom
     const td = 1.0, ty0 = ctop, ty1 = 7.0;
-    root.add(box(cx0, ty0, 0, cx1, ty1, td - 0.05, cabMat));
-    root.add(box(cx0 + 0.06, ty0, 0.05, cx1 - 0.06, ty0 + 0.7, td - 0.05, shadowMat)); // open cubby
+    vg.add(box(cx0, ty0, 0, cx1, ty1, td - 0.05, cabMat));
+    vg.add(box(cx0 + 0.06, ty0, 0.05, cx1 - 0.06, ty0 + 0.7, td - 0.05, shadowMat)); // open cubby
     for (const [a, b, kind] of [[cx0, mx, 'L'], [mx, cx1, 'R']]) {
-      root.add(box(a + 0.02, ty0 + 0.75, td - 0.05, b - 0.02, ty1 - 0.02, td, cabMat));
+      vg.add(box(a + 0.02, ty0 + 0.75, td - 0.05, b - 0.02, ty1 - 0.02, td, cabMat));
       const px = kind === 'L' ? b - 0.12 : a + 0.08;
-      root.add(box(px, ty0 + 0.95, td, px + 0.04, ty0 + 1.55, td + 0.07, hw));
+      vg.add(box(px, ty0 + 0.95, td, px + 0.04, ty0 + 1.55, td + 0.07, hw));
     }
-    root.add(box(cx0 + 0.2, ty0, 0.3, cx1 - 0.2, ty0 + 0.25, 0.8, std('#e9e3d8', { roughness: 0.9 }))); // rolled towels
+    vg.add(box(cx0 + 0.2, ty0, 0.3, cx1 - 0.2, ty0 + 0.25, 0.8, std('#e9e3d8', { roughness: 0.9 }))); // rolled towels
   } else {
     // wood tray on the counter between the sinks
-    root.add(box(mx - 0.3, ctop, 0.25, mx + 0.3, ctop + 0.06, 0.7, std('#8a6a4b', { roughness: 0.5 })));
+    vg.add(box(mx - 0.3, ctop, 0.25, mx + 0.3, ctop + 0.06, 0.7, std('#8a6a4b', { roughness: 0.5 })));
   }
   // today's center outlet stays where it is, just above the backsplash (inside the tower's open cubby)
-  root.add(box(mx - 0.1, ctop + 0.4, 0, mx + 0.1, ctop + 0.72, 0.03, std('#f8f7f3', { roughness: 0.4 }), false));
+  vg.add(box(mx - 0.1, ctop + 0.4, 0, mx + 0.1, ctop + 0.72, 0.03, std('#f8f7f3', { roughness: 0.4 }), false));
   // new sconces on today's two junction boxes above the mirrors: round backplate, short arm,
   // opal-glass shade facing down
   const shadeMat = std('#fff3d6', { emissive: '#ffe2a8', emissiveIntensity: 1.3, roughness: 0.3 });
   for (const lx of [6.8, 9.6]) {
     const sy = 6.95;
-    const plate = cyl(0.14, 0.04, hw, 0, 0, 0, 24); plate.rotation.x = Math.PI / 2; plate.position.set(lx, sy, 0.02); root.add(plate);
-    root.add(box(lx - 0.025, sy - 0.025, 0.04, lx + 0.025, sy + 0.025, 0.42, hw));
+    const plate = cyl(0.14, 0.04, hw, 0, 0, 0, 24); plate.rotation.x = Math.PI / 2; plate.position.set(lx, sy, 0.02); vg.add(plate);
+    vg.add(box(lx - 0.025, sy - 0.025, 0.04, lx + 0.025, sy + 0.025, 0.42, hw));
     const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.32, 28, 1, true), hw);
-    shade.material = hw; shade.position.set(lx, sy - 0.08, 0.5); root.add(shade);
-    root.add(cyl(0.22, 0.03, shadeMat, lx, sy - 0.25, 0.5, 28));
-    const l = new THREE.PointLight('#ffdcab', 9, 12, 2); l.position.set(lx, sy - 0.4, 0.7); lights.push(l);
+    shade.material = hw; shade.position.set(lx, sy - 0.08, 0.5); vg.add(shade);
+    vg.add(cyl(0.22, 0.03, shadeMat, lx, sy - 0.25, 0.5, 28));
+    const l = new THREE.PointLight('#ffdcab', 9, 12, 2); l.position.set(lx, sy - 0.4, 0.7); vlights.push(l);
   }
   // counter accessories
-  root.add(cyl(0.11, 0.5, std('#d9d2c4', { roughness: 0.6 }), sinkCenters[0] - 0.95, ctop, 0.4, 20));
-  root.add(cyl(0.1, 0.42, std('#26302a', { roughness: 0.5 }), sinkCenters[1] + 0.95, ctop, 0.4, 20));
+  vg.add(cyl(0.11, 0.5, std('#d9d2c4', { roughness: 0.6 }), sinkCenters[0] - 0.95, ctop, 0.4, 20));
+  vg.add(cyl(0.1, 0.42, std('#26302a', { roughness: 0.5 }), sinkCenters[1] + 0.95, ctop, 0.4, 20));
+
+  if (v2) {
+    vg.rotation.y = Math.PI / 2; // local +z (into the room) -> world +x; local x -> world -z
+    vg.position.z = V2_VANITY.z1 + vx0;
+  }
+  vg.updateMatrix();
+  for (const l of vlights) { l.position.applyMatrix4(vg.matrix); lights.push(l); }
 
   // ---------------- Accessories ----------------
-  // plain towel bar on the west wall (gives way to the toilet in the towel-wall layout)
-  if (toiletAt !== 'towelwall') {
+  // plain towel bar on the west wall (gives way to the toilet or the v2 vanity)
+  if (toiletAt !== 'towelwall' && !v2) {
     for (const z of [5.35, 6.75]) root.add(box(0.0, 4.55, z, 0.2, 4.65, z + 0.06, hw));
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.46, 10), hw);
     bar.rotation.x = Math.PI / 2; bar.position.set(0.18, 4.6, 6.08); root.add(bar);
@@ -360,22 +399,35 @@ export function buildRemodel(root, mats, o) {
   }
   // art
   const art = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), std('#ffffff', { map: TX.abstractArt(), roughness: 0.8 }));
-  const artZ = toiletAt === 'towelwall' ? 1.55 : 2.0;
-  art.rotation.y = Math.PI / 2; art.position.set(0.07, 5.5, artZ); art.castShadow = true; root.add(art);
-  root.add(box(0, 4.35, artZ - 1.15, 0.06, 6.65, artZ + 1.15, std('#3a2f26')));
-  const inner = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), art.material);
-  inner.rotation.y = Math.PI / 2; inner.position.set(0.075, 5.5, artZ); root.add(inner);
-  // runner
+  if (v2) {
+    // v2: the west wall has the vanity, so the art goes on the window wall between the window and the shower
+    const ax = 6.35;
+    art.position.set(ax, 5.5, 0.07); art.castShadow = true; root.add(art);
+    root.add(box(ax - 1.15, 4.35, 0, ax + 1.15, 6.65, 0.06, std('#3a2f26')));
+  } else {
+    const artZ = toiletAt === 'towelwall' ? 1.55 : 2.0;
+    art.rotation.y = Math.PI / 2; art.position.set(0.07, 5.5, artZ); art.castShadow = true; root.add(art);
+    root.add(box(0, 4.35, artZ - 1.15, 0.06, 6.65, artZ + 1.15, std('#3a2f26')));
+    const inner = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), art.material);
+    inner.rotation.y = Math.PI / 2; inner.position.set(0.075, 5.5, artZ); root.add(inner);
+  }
+  // runner in front of the vanity
   const run = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.1), std('#ffffff', { map: TX.fit(TX.fabric('#cdbfae'), 4.6, 1.1), roughness: 1 }));
-  run.rotation.x = -Math.PI / 2; run.position.set(8.3, 0.025, 2.9); run.receiveShadow = true; root.add(run);
-  // bath mat near shower
+  run.rotation.x = -Math.PI / 2; run.receiveShadow = true; root.add(run);
+  if (v2) { run.rotation.z = Math.PI / 2; run.position.set(2.5, 0.025, (V2_VANITY.z0 + V2_VANITY.z1) / 2); }
+  else run.position.set(8.3, 0.025, 2.9);
+  // bath mat in front of the shower glass, clear of the toilet
   const mat = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.4), std('#ffffff', { map: TX.fit(TX.fabric('#e1dacd'), 1.9, 2.4), roughness: 1 }));
-  // in front of the shower glass, clear of the toilet
-  mat.rotation.set(-Math.PI / 2, 0, Math.PI / 2); mat.position.set(1.3, 0.025, 8.35); mat.receiveShadow = true; root.add(mat);
+  mat.rotation.set(-Math.PI / 2, 0, Math.PI / 2); mat.receiveShadow = true; root.add(mat);
+  if (v2) { mat.rotation.z = 0; mat.position.set(V2_SHOWER.x0 - 1.05, 0.025, (V2_SHOWER.z0 + V2_SHOWER.z1) / 2); }
+  else mat.position.set(1.3, 0.025, 8.35);
 
   // ---------------- Lighting: recessed cans + vanity + window ----------------
   const canMat = std('#fff4de', { emissive: '#ffe6bb', emissiveIntensity: 1.4 });
-  const cans = [[2.6, 3.4], [6.2, 3.3], [9.4, 3.4], [TOILET_X, 9.4], [toiletAt === 'towelwall' ? 1.6 : 2.3, 6.3]];
+  const cans = v2
+    // vanity, room center, shower (wet-rated), toilet recess, by the entry
+    ? [[2.6, 3.8], [5.6, 4.6], [(V2_SHOWER.x0 + V2_SHOWER.x1) / 2, 2.5], [-SHOWER.depth / 2, (SHOWER_Z0 + D) / 2], [2.6, 8.8]]
+    : [[2.6, 3.4], [6.2, 3.3], [9.4, 3.4], [TOILET_X, 9.4], [toiletAt === 'towelwall' ? 1.6 : 2.3, 6.3]];
   cans.forEach(([x, z], i) => {
     root.add(cyl(0.3, 0.03, canMat, x, H - 0.03, z, 24));
     const l = new THREE.PointLight('#ffe2b8', i === 1 ? 30 : 22, 0, 2);
@@ -391,7 +443,7 @@ export function buildRemodel(root, mats, o) {
  * Tub area under the window (NW corner, x 0..5.4, z 0..~4.9).
  * kind: 'oval' | 'clawfoot' | 'builtin' | 'corner' | 'none'
  */
-function buildTub(root, kind, { hw, acrylic, white, mkTile, cabMat }) {
+function buildTub(root, kind, { hw, acrylic, white, mkTile, cabMat, benchX = 0.65 }) {
   const quartz = std('#f4f2ee', { roughness: 0.25 });
   const tilePlane = (w, h, mat = mkTile(w, h)) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.receiveShadow = true; return m; };
   // tiled backsplash on the north (window) and west walls, stopping under the window apron
@@ -493,8 +545,9 @@ function buildTub(root, kind, { hw, acrylic, white, mkTile, cabMat }) {
   }
 
   // 'none': a freestanding 48" bench under the window (bought, not built in): centered on the
-  // window, ~2" off the wall and clear of the vanity. Legs, a lower shelf with two baskets, cushion.
-  const bx0 = 0.65, bx1 = 4.65, bz0 = 0.15, bz1 = 1.4, bh = 1.5, lg = 0.12;
+  // window, ~2" off the wall and clear of the vanity (v2 slides it east, past the west-wall vanity).
+  // Legs, a lower shelf with two baskets, cushion.
+  const bx0 = benchX, bx1 = benchX + 4, bz0 = 0.15, bz1 = 1.4, bh = 1.5, lg = 0.12;
   for (const x of [bx0, bx1 - lg]) for (const z of [bz0, bz1 - lg]) root.add(box(x, 0, z, x + lg, bh - 0.1, z + lg, cabMat));
   root.add(box(bx0 - 0.03, bh - 0.12, bz0 - 0.03, bx1 + 0.03, bh, bz1 + 0.03, cabMat));        // seat top
   root.add(box(bx0 + lg, bh - 0.3, bz0, bx1 - lg, bh - 0.12, bz0 + 0.06, cabMat));             // aprons
@@ -503,7 +556,7 @@ function buildTub(root, kind, { hw, acrylic, white, mkTile, cabMat }) {
   const basket = std('#b89b72', { roughness: 0.95 });
   for (const cx of [(bx0 + bx1) / 2 - 0.95, (bx0 + bx1) / 2 + 0.95]) root.add(box(cx - 0.75, 0.42, bz0 + 0.12, cx + 0.75, 1.0, bz1 - 0.1, basket));
   root.add(box(bx0 + 0.02, bh, bz0 + 0.02, bx1 - 0.02, bh + 0.22, bz1 - 0.02, std('#ffffff', { map: TX.fit(TX.fabric('#d8cfc0'), 4, 1.25), roughness: 1 })));
-  for (const [x, c] of [[1.2, '#9fb0a0'], [4.0, '#c9a98a']]) {
+  for (const [x, c] of [[bx0 + 0.55, '#9fb0a0'], [bx1 - 0.65, '#c9a98a']]) {
     const p = box(x - 0.35, bh + 0.22, bz0 + 0.1, x + 0.35, bh + 0.9, bz0 + 0.4, std(c, { roughness: 1 })); p.rotation.x = -0.15; root.add(p);
   }
 }
@@ -595,4 +648,65 @@ function buildTodayShower(root, { hw, mkTile, tileWorld, lights }) {
     l.position.set(-SD / 2, 6.2, D - FL / 2); lights.push(l); }
   // framed bypass sliding glass door on the pan's curb
   slidingDoor(fr, FL, hw);
+}
+
+/**
+ * v2's new shower in the NE corner: 36" x 60" one-piece vinyl pan against the closet (east) wall,
+ * running south from the window wall, tiled to the ceiling on three sides, and a 60" framed bypass
+ * slider facing west. A new 4" partition closes its south end out to the short square wall; the
+ * valve, head and handheld go on that new interior wall, the niche on the closet wall.
+ */
+function buildV2Shower(root, { hw, mkTile, wallMat, lights }) {
+  const { x0, x1, z0, z1, wall } = V2_SHOWER;
+  const sw = x1 - x0, sl = z1 - z0, inset = 0.07; // tile sits just proud of the baseboards
+  root.add(box(x0, 0, z1, x1, H, z1 + wall, wallMat)); // partition (meets the square wall at z = EZ)
+  const tile = (w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mkTile(w, h)); m.receiveShadow = true; return m; };
+  const east = tile(sl, H); east.rotation.y = -Math.PI / 2; east.position.set(x1 - inset, H / 2, (z0 + z1) / 2); root.add(east);
+  const north = tile(sw, H); north.position.set((x0 + x1) / 2, H / 2, z0 + inset); root.add(north);
+  const south = tile(sw, H); south.rotation.y = Math.PI; south.position.set((x0 + x1) / 2, H / 2, z1 - 0.01); root.add(south);
+  // pan, built in a group turned 180 degrees so its curb lands on the west (glass) side
+  const pg = new THREE.Group(); pg.position.set(x1, 0, z1); pg.rotation.y = Math.PI; root.add(pg);
+  showerPan(pg, 0, 0, sw, sl, 'x');
+  // niche on the closet wall
+  const nz0 = 1.4, nz1 = 3.0;
+  root.add(box(x1 - inset - 0.06, 3.9, nz0, x1 - inset, 5.2, nz1, std('#9b968b', { roughness: 0.9 })));
+  root.add(box(x1 - inset - 0.12, 4.52, nz0, x1 - inset, 4.58, nz1, std('#ece8e1', { roughness: 0.3 }), false));
+  root.add(cyl(0.07, 0.5, std('#d8c9b3', { roughness: 0.6 }), x1 - inset - 0.12, 4.6, nz0 + 0.45, 16));
+  root.add(cyl(0.06, 0.45, std('#9aa58f', { roughness: 0.6 }), x1 - inset - 0.12, 4.6, nz0 + 0.85, 16));
+  // valve, head and slide-bar handheld on the new partition (plumbing in an interior wall)
+  const cx = (x0 + x1) / 2 + 0.2;
+  const valve = cyl(0.22, 0.05, hw, 0, 0, 0, 24); valve.rotation.x = Math.PI / 2; valve.position.set(cx, 3.8, z1 - 0.04); root.add(valve);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 10), hw);
+  arm.rotation.x = Math.PI / 2 - 0.25; arm.position.set(cx, 6.2, z1 - 0.25); root.add(arm);
+  const head = cyl(0.3, 0.04, hw, cx, 6.0, z1 - 0.5, 36); head.rotation.x = -0.35; root.add(head);
+  root.add(box(cx + 0.75, 3.2, z1 - 0.07, cx + 0.81, 6.2, z1 - 0.01, hw));
+  { const l = new THREE.PointLight('#ffe6c0', 12, 10, 2); l.position.set((x0 + x1) / 2, 6.2, (z0 + z1) / 2); lights.push(l); }
+  // 60" framed bypass slider on the curb, facing west
+  const d = new THREE.Group(); d.position.set(x0, 0, z0); d.rotation.y = -Math.PI / 2; root.add(d);
+  slidingDoor(d, sl, hw);
+}
+
+/**
+ * v2's toilet in today's shower recess (46" wide, 35" deep): tank against the recess back wall,
+ * facing east into the room, with the finish floor run into the recess and open shelves above.
+ */
+function buildV2ToiletRecess(root, { o, hw, cabMat, vdef }) {
+  const SD = SHOWER.depth, zc = (SHOWER_Z0 + D) / 2;
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(SD, D - SHOWER_Z0), floorMaterial(o));
+  f.rotation.x = -Math.PI / 2; f.position.set(-SD / 2, 0.002, zc); f.receiveShadow = true; root.add(f);
+  const trim = std('#f8f7f3', { roughness: 0.4 });
+  root.add(box(-SD, 0, SHOWER_Z0, -SD + 0.06, 0.5, D, trim));
+  root.add(box(-SD, 0, SHOWER_Z0, 0, 0.5, SHOWER_Z0 + 0.06, trim));
+  root.add(box(-SD, 0, D - 0.06, 0, 0.5, D, trim));
+  const t = toilet(0, 0, { modern: true });
+  t.rotation.y = -Math.PI / 2; t.position.set(-SD, 0, zc); root.add(t);
+  const shelfMat = vdef.kind === 'wood' ? cabMat : std('#9b7a52', { roughness: 0.45 });
+  for (const y of [4.9, 5.7, 6.5]) root.add(box(-SD, y, zc - 1.0, -SD + 0.75, y + 0.1, zc + 1.0, shelfMat));
+  root.add(cyl(0.22, 0.4, std('#e8e1d6', { roughness: 1 }), -SD + 0.35, 5.0, zc - 0.5, 16));
+  root.add(cyl(0.22, 0.4, std('#9fb0a0', { roughness: 1 }), -SD + 0.35, 5.0, zc + 0.1, 16));
+  root.add(cyl(0.12, 0.3, std('#6c8a70', { roughness: 0.5 }), -SD + 0.35, 5.8, zc + 0.5, 12));
+  // paper holder on the recess side wall
+  root.add(box(-SD + 1.2, 2.5, SHOWER_Z0, -SD + 1.3, 2.6, SHOWER_Z0 + 0.25, hw));
+  const roll = cyl(0.2, 0.36, std('#f4f4f4', { roughness: 0.9 }), 0, 0, 0, 16);
+  roll.rotation.z = Math.PI / 2; roll.position.set(-SD + 1.25, 2.35, SHOWER_Z0 + 0.25); root.add(roll);
 }

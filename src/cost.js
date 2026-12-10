@@ -35,7 +35,7 @@
 import { DIM } from './helpers.js';
 import { roomPoly, SHOWER } from './shell.js';
 import { TOILET_X } from './existing.js';
-import { TUBS, SHOWERS, TOILETS, VANITY_PRICE, ALCOVE, towelWallToiletZ } from './remodel.js';
+import { TUBS, SHOWERS, TOILETS, VANITY_PRICE, ALCOVE, towelWallToiletZ, isV2, V2_SHOWER } from './remodel.js';
 
 // Prices above are what Richmond trades charge directly. Hiring one general contractor adds
 // overhead + profit: 20% is an assumption (a common rule of thumb), not a sourced figure.
@@ -83,6 +83,7 @@ export function estimate(o, region = Object.keys(REGIONS)[0]) {
 
   // ---- Demolition & prep
   add('Demolition & prep', 'Demo: tub, shower stall, vanity, floor, haul-away', r(700, 2000), 'This Old House 2026: $658-2,469, avg $1,445');
+  if (isV2(o)) return estimateV2(o, add, items, { tile, tileSqft, H });
   add('Demolition & prep', 'Permits & inspections (Chesterfield County)', r(60, 400), 'trade permits ~$57-114 each + 2% levy; like-for-like fixture swaps generally need none');
 
   // ---- Shower
@@ -154,8 +155,12 @@ export function estimate(o, region = Object.keys(REGIONS)[0]) {
   add('Vanity', `Two ${(o.mirror || 'Round').toLowerCase()} mirrors, framed (off the shelf)`, r(100, 300), '', false);
   add('Vanity', 'Two new sconces on the existing boxes (no rewiring)', r(150, 450), 'not locally sourced');
 
-  // ---- Floor, walls, electrical, accessories
-  const floorSqft = Math.round(area(roomPoly()));
+  addFinishes(o, add, Math.round(area(roomPoly())));
+  return withContingency(add, items);
+}
+
+/** Floor, walls, electrical and accessories: the same scope in both layouts. */
+function addFinishes(o, add, floorSqft) {
   const fc = FLOOR_COST[o.floor] || [7, 15];
   const vinylFloor = /vinyl/i.test(o.floor);
   add('Floor & walls', `Floor: ${o.floor} (${floorSqft} sq ft installed)`, r(floorSqft * fc[0], floorSqft * fc[1]), vinylFloor ? 'Richmond vinyl plank $3-8/sq ft installed' : 'Richmond tile $6-9 (homeyou, 389 jobs) to $8-15/sq ft for small rooms');
@@ -170,8 +175,9 @@ export function estimate(o, region = Object.keys(REGIONS)[0]) {
   add('Electrical & lighting', 'Exhaust fan replacement', r(250, 550), 'Richmond avg $371 (Angi)');
   add('Electrical & lighting', 'GFCI outlets + wiring updates', r(200, 600), 'not locally sourced');
   add('Accessories', `Towel hooks, paper holder, misc hardware (${o.hardware})`, r(150, 500), '', false);
+}
 
-  // ---- Contingency
+function withContingency(add, items) {
   const sub = items.reduce((s, i) => [s[0] + i.low, s[1] + i.high], [0, 0]);
   add('Contingency', 'Contingency (10-15%) for surprises behind walls/floors', [sub[0] * 0.10, sub[1] * 0.15], '', false);
   const total = items.reduce((s, i) => [s[0] + i.low, s[1] + i.high], [0, 0]);
@@ -179,3 +185,52 @@ export function estimate(o, region = Object.keys(REGIONS)[0]) {
 }
 
 function D_minus(z0) { return DIM.D - z0; }
+
+/**
+ * v2 (the contractor's swap): toilet into today's shower recess, vanity on the west wall, new
+ * 60x36 shower along the closet wall, closet door moved to the bedroom side. Every fixture moves,
+ * so the plumbing lines are the big unknowns: none of them are locally sourced.
+ */
+function estimateV2(o, add, items, { tile, tileSqft, H }) {
+  add('Demolition & prep', 'Permits & inspections (plumbing, electrical, building)', r(150, 500), 'trade permits ~$57-114 each + 2% levy; moved drains and a new wall need permits');
+
+  // ---- New shower by the closet
+  const sw = V2_SHOWER.x1 - V2_SHOWER.x0, sl = V2_SHOWER.z1 - V2_SHOWER.z0;
+  const wallSqft = Math.round((sl + 2 * sw) * H);
+  add('New shower (closet wall)', 'Frame 4" partition at the shower\'s end, wall over the closet door, drywall', r(800, 2000), 'not locally sourced');
+  add('New shower (closet wall)', 'New shower drain, trap + vent at the closet wall (~8-12 ft from today\'s lines)', r(2000, 5000), 'joist direction and the vent route decide this; not locally sourced');
+  add('New shower (closet wall)', 'New supply lines, valve + trim kit, shower head, slide-bar handheld', r(900, 2200), 'Richmond valve replacement $312-712, + new supply run and trim');
+  add('New shower (closet wall)', `Waterproofing + backer board (${wallSqft} sq ft)`, r(wallSqft * 3, wallSqft * 6), 'not locally sourced');
+  const [tlo, thi] = tileSqft(TILE_LABOR);
+  add('New shower (closet wall)', `Wall tile: ${o.tile} (${wallSqft} sq ft installed)`, r(wallSqft * tlo, wallSqft * thi), 'Richmond shower tiling labor $4-12/sq ft; tile $1.20-3.65/sq ft at Home Depot' + (tile[2] ? '; + pattern labor premium' : ''));
+  add('New shower (closet wall)', 'One-piece vinyl shower pan, standard 60x36, installed', r(700, 1600), 'stock size; Home Depot 48x36 bases are $264-319, 60" ones cost a little more');
+  add('New shower (closet wall)', 'Tiled niche', r(250, 700), 'not locally sourced');
+  add('New shower (closet wall)', 'Framed 60" bypass sliding glass door, installed', r(550, 1000), 'Home Depot 48" framed sliders $322-514; 60" similar, + ~$200-400 install');
+
+  // ---- Closet door
+  add('Closet door (bedroom side)', 'Cut opening + header in the bedroom wall, prehung door, casing, paint', r(800, 1800), 'not locally sourced');
+
+  // ---- Toilet into the old shower recess
+  add('Toilet (old shower recess)', 'Remove fiberglass stall, drywall + paint the recess', r(500, 1200), 'not locally sourced');
+  add('Toilet (old shower recess)', 'New basic toilet + install', r(300, 800), 'Richmond: $289-770 (Today\'s Homeowner), $320-840 (HomeBlue)');
+  add('Toilet (old shower recess)', 'Move 3" toilet drain ~3 ft into the recess (old 2" shower drain too small), reuse vent; new supply', r(1000, 2500), 'today\'s toilet sits next to the recess, so this is a short move; not locally sourced');
+  add('Toilet (old shower recess)', 'Open shelves above toilet', r(50, 200));
+  add('Toilet (old shower recess)', 'Remove half wall, patch wall + finish floor where it stood', r(400, 1100));
+
+  // ---- Vanity on the west wall
+  add('Vanity (west wall)', `ARIEL Hamlet 66" white double vanity, quartz top + 2 undermount sinks included (Lowe's)`, r(VANITY_PRICE, VANITY_PRICE), 'your price, before tax/delivery', false);
+  add('Vanity (west wall)', 'Two budget widespread faucets + drains', r(150, 400), '', false);
+  add('Vanity (west wall)', 'Install + plumbing hookup (you supply the vanity)', r(400, 900), 'double vanity labor $450-950 (HomeGuide); Richmond avg $403 (Manta)');
+  add('Vanity (west wall)', 'New sink drains + vent on the west wall (tie into the old tub drain), new supplies; cap old vanity lines', r(1200, 3000), 'assumes the old tub drain line can take two sinks; not locally sourced');
+  add('Vanity (west wall)', 'Move sconce boxes + GFCI outlet to the west wall, patch window wall', r(400, 1000), 'not locally sourced');
+  add('Vanity (west wall)', `Two ${(o.mirror || 'Round').toLowerCase()} mirrors, framed (off the shelf)`, r(100, 300), '', false);
+  add('Vanity (west wall)', 'Two new sconces', r(150, 450), 'not locally sourced');
+
+  // ---- Old tub corner
+  add('Window corner', 'Freestanding 48" bench + cushion and baskets (purchased)', r(150, 500), '', false);
+  add('Window corner', 'Cap tub supply lines (drain reused for the vanity)', r(200, 450), 'plumber visit; Richmond plumbers $75-150/hr + dispatch');
+
+  // floor now runs into the old shower recess too
+  addFinishes(o, add, Math.round(area(roomPoly()) + SHOWER.front * SHOWER.depth));
+  return withContingency(add, items);
+}
